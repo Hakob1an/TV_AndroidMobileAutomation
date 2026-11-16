@@ -201,4 +201,19 @@ public final class TestConfig {
         return node.asInt();
     }
 
+    public static String testUsername() {
+        JsonNode testUsers = requiredNode(SECRETS, "testUsers");
+        JsonNode user = requiredNode(testUsers, "usernameLogin");
+
+        return requiredText(user, "username");
+    }
+
+    public static String testPassword() {
+        JsonNode testUsers = requiredNode(SECRETS, "testUsers");
+        JsonNode user = requiredNode(testUsers, "usernameLogin");
+
+        return requiredText(user, "password");
+    }
+
+
 }
