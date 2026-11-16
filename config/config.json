@@ -1,0 +1,30 @@
+
+{
+  "api": {
+    "baseUrl": "https://ttv-dev.teamcloud.am",
+    "timeoutSeconds": 30
+  },
+  "databases": {
+    "subscription_management": {
+      "host": "10.18.0.134",
+      "port": 3306,
+      "name": "subscription_management",
+      "credentialsKey": "teamtv"
+    },
+    "channel_management": {
+      "host": "10.18.0.134",
+      "port": 3306,
+      "name": "channel_management",
+      "credentialsKey": "teamtv"
+    }
+  },
+  "appium": {
+    "serverUrl": "http://127.0.0.1:4723",
+    "platformName": "Android",
+    "automationName": "UiAutomator2",
+    "deviceName": "emulator-5554",
+    "appPackage": "tv.mediastage.beetv",
+    "appActivity": "YOUR_APP_ACTIVITY",
+    "newCommandTimeout": 120
+  }
+}
