@@ -22,9 +22,11 @@
     "serverUrl": "http://127.0.0.1:4723",
     "platformName": "Android",
     "automationName": "UiAutomator2",
-    "deviceName": "emulator-5554",
+    "deviceName": "Test",
+    "udid": "emulator-5554",
     "appPackage": "tv.mediastage.beetv",
-    "appActivity": "YOUR_APP_ACTIVITY",
+    "noReset": true,
+    "dontStopAppOnReset": true,
     "newCommandTimeout": 120
   }
 }

@@ -119,4 +119,86 @@ public final class TestConfig {
 
         return requiredText(appium, "serverUrl");
     }
+
+
+    public static String appiumPlatformName() {
+        return requiredText(
+                requiredNode(CONFIG, "appium"),
+                "platformName"
+        );
+    }
+
+    public static String appiumAutomationName() {
+        return requiredText(
+                requiredNode(CONFIG, "appium"),
+                "automationName"
+        );
+    }
+
+    public static String appiumDeviceName() {
+        return requiredText(
+                requiredNode(CONFIG, "appium"),
+                "deviceName"
+        );
+    }
+
+    public static String appiumUdid() {
+        return requiredText(
+                requiredNode(CONFIG, "appium"),
+                "udid"
+        );
+    }
+
+    public static String appiumAppPackage() {
+        return requiredText(
+                requiredNode(CONFIG, "appium"),
+                "appPackage"
+        );
+    }
+
+    public static boolean appiumNoReset() {
+        JsonNode node = requiredNode(
+                requiredNode(CONFIG, "appium"),
+                "noReset"
+        );
+
+        if (!node.isBoolean()) {
+            throw new IllegalStateException(
+                    "Invalid Appium noReset value"
+            );
+        }
+
+        return node.asBoolean();
+    }
+
+    public static boolean appiumDontStopAppOnReset() {
+        JsonNode node = requiredNode(
+                requiredNode(CONFIG, "appium"),
+                "dontStopAppOnReset"
+        );
+
+        if (!node.isBoolean()) {
+            throw new IllegalStateException(
+                    "Invalid Appium dontStopAppOnReset value"
+            );
+        }
+
+        return node.asBoolean();
+    }
+
+    public static int appiumNewCommandTimeout() {
+        JsonNode node = requiredNode(
+                requiredNode(CONFIG, "appium"),
+                "newCommandTimeout"
+        );
+
+        if (!node.isIntegralNumber() || node.asInt() <= 0) {
+            throw new IllegalStateException(
+                    "Invalid Appium newCommandTimeout value"
+            );
+        }
+
+        return node.asInt();
+    }
+
 }
