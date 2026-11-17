@@ -45,6 +45,7 @@ public class DriverManager {
                 "appium:dontStopAppOnReset",
                 TestConfig.appiumDontStopAppOnReset()
         );
+        options.setCapability("appium:enableNotificationListener", true);
 
         options.setNewCommandTimeout(
                 Duration.ofSeconds(
@@ -68,6 +69,10 @@ public class DriverManager {
                     e
             );
         }
+        driver.setSetting(
+                io.appium.java_client.Setting.ENABLE_NOTIFICATION_LISTENER,
+                true
+        );
     }
 
     public static AndroidDriver getDriver() {

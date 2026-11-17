@@ -1,62 +1,52 @@
 
 package am.teamtv.base;
 
-import am.teamtv.driver.AppStateManager;
 import am.teamtv.driver.DriverManager;
-import am.teamtv.pages.WelcomePage;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import org.testng.annotations.AfterMethod;
-import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.AfterClass;
+import org.testng.annotations.BeforeClass;
 
 public class BaseTest {
 
-    private static final Logger log =
-            LoggerFactory.getLogger(BaseTest.class);
+    protected final Logger log =
+            LoggerFactory.getLogger(getClass());
 
-    @BeforeMethod(alwaysRun = true)
+    @BeforeClass(alwaysRun = true)
     public void setUp() {
 
-        log.info("Preparing Android test");
-
-        // 1. Clear app data to ensure a clean state
-        AppStateManager.resetAppState();
-
-        // 2. Connect to Appium and initialize driver
-        DriverManager.initializeDriver();
-
-        // 3. Select English localization
-        WelcomePage welcomePage =
-                new WelcomePage(DriverManager.getDriver());
-
-        welcomePage.selectEnglishLanguage();
-
-        // 4. Verify language selection
-        if (!welcomePage.isEnglishLanguageSelected()) {
-            throw new IllegalStateException(
-                    "Failed to configure TeamTV in English"
-            );
-        }
-
-        log.info("Android test setup completed successfully");
-    }
-
-    @AfterMethod(alwaysRun = true)
-    public void tearDown() {
-
-        log.info("Cleaning up Android test");
+        log.info("========== Starting test class: {} ==========",
+                getClass().getSimpleName());
 
         try {
-            // Close Appium session
+            log.info("Initializing Appium driver");
+
+            DriverManager.initializeDriver();
+
+            log.info("Appium driver initialized successfully");
+
+        } catch (Exception e) {
+            log.error("Failed to initialize test class", e);
+            throw e;
+        }
+    }
+
+    @AfterClass(alwaysRun = true)
+    public void tearDown() {
+
+        log.info("Cleaning up test class: {}",
+                getClass().getSimpleName());
+
+        try {
             DriverManager.quitDriver();
 
-        } finally {
-            // Clear data after the test
-            AppStateManager.resetAppState();
-        }
+            log.info("Appium driver closed successfully");
 
-        log.info("Android test cleanup completed");
+        } catch (Exception e) {
+            log.error("Failed to close Appium driver", e);
+            throw e;
+        }
     }
 }
