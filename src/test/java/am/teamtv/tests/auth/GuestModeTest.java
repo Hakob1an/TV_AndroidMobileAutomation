@@ -224,9 +224,9 @@ public class GuestModeTest extends BaseTest {
         );
 
         log.info("AUTH-010 passed: Guest subscription restricted");
-        DriverManager.getDriver().navigate().back();
+        //DriverManager.getDriver().navigate().back();
 
-        log.info("Closed subscription popup");
+        //log.info("Closed subscription popup");
     }
 
     @Test(priority = 6,
@@ -339,58 +339,72 @@ public class GuestModeTest extends BaseTest {
                 "Package purchase restriction verified for: {}",
                 packageName
         );
+        TariffDetailsPage tariffDetailsPage =
+                new TariffDetailsPage(DriverManager.getDriver());
+
+        tariffDetailsPage.tapBack();
     }
+
 
     @Test(
             priority = 5,
-            description = "AUTH-012: Verify Sign Up navigation from tariff subscription popup"
+            description = "AUTH-012: Verify Sign Up navigation from tariff popup"
     )
     public void verifySignUpFromTariffPopup() {
 
-        log.info("Opening Shop in Guest Mode");
+        log.info("Verifying Sign Up navigation from tariff popup");
 
-        guestPage.openShop();
-
-        ShopPage shopPage =
-                new ShopPage(DriverManager.getDriver());
-
-        shopPage.openTariffs();
-
-        Assert.assertTrue(
-                shopPage.isTariffsDisplayed(),
-                "Tariffs section was not displayed"
-        );
-
-        TariffDetailsPage detailsPage =
-                shopPage.openFirstAvailableTariff();
-
-        Assert.assertTrue(
-                detailsPage.isTariffDetailsDisplayed(),
-                "Tariff details screen did not open"
-        );
-
-        log.info("Attempting to subscribe as Guest");
+        AndroidDriver driver = DriverManager.getDriver();
 
         GuestSubscriptionPopup popup =
-                detailsPage.subscribeAsGuest();
+                new GuestSubscriptionPopup(driver);
 
-        popup.waitUntilVisible();
+        Assert.assertTrue(
+                popup.isDisplayed(),
+                "Subscription popup should be open"
+        );
 
         Assert.assertTrue(
                 popup.isSignUpDisplayed(),
-                "Sign Up button was not displayed"
+                "Sign Up button is missing"
         );
 
-        log.info("Tapping Sign Up from subscription popup");
+        log.info("Tapping Sign Up");
 
         RegistrationPage registrationPage =
                 popup.tapSignUp();
 
         Assert.assertTrue(
                 registrationPage.isRegistrationPageDisplayed(),
-                "Registration screen did not open after tapping Sign Up"
+                "Registration screen did not open"
         );
 
-        log.info("Registration screen opened successfully");
+        log.info("Sign Up navigation verified");
+
+        registrationPage.tapBack();
+        log.info("Returning back from registration page");
+        Assert.assertTrue(
+                guestPage.isShopTabDisplayed(),
+                "Guest navigation was not restored"
+        );
+
+        log.info("Returned to Guest page");
+
+        // Tariff Details → Shop
+        TariffDetailsPage detailsPage =
+                new TariffDetailsPage(DriverManager.getDriver());
+
+        detailsPage.tapBack();
+
+        ShopPage shopPage =
+                new ShopPage(DriverManager.getDriver());
+
+        Assert.assertTrue(
+                shopPage.isShopDisplayed(),
+                "Failed to return to Shop"
+        );
+
+        log.info("Returned to Shop successfully");
     }
+
 }

@@ -17,4 +17,11 @@ public class RegistrationPage extends BasePage {
     public boolean isRegistrationPageDisplayed() {
         return isDisplayed(registrationScreenElement);
     }
+
+    private final By backButton =
+            AppiumBy.id("tv.mediastage.beetv:id/navigationIcon");
+
+    public void tapBack() {
+        tap(backButton);
+    }
 }
