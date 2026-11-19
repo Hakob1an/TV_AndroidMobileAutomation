@@ -99,11 +99,9 @@ public class GuestPage extends BasePage {
         tap(shopTab);
     }
 
-    public void openSubscriptions() {
+    public SubscriptionsPage openSubscriptions() {
         tap(subscriptionTab);
+        return new SubscriptionsPage(driver);
     }
 
-    public void openProfile() {
-        tap(profileTab);
-    }
 }

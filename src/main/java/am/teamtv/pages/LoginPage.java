@@ -121,4 +121,18 @@ public class LoginPage extends BasePage {
     public void tapBack() {
         tap(backButton);
     }
+
+    public boolean isVisibleNow() {
+        return isVisibleNow(loginIdentifierField) && isVisibleNow(passwordField);
+    }
+
+    public void returnFromLogin() {
+        if (isVisibleNow(backButton)) {
+            tapBack();
+        } else {
+            driver.navigate().back();
+        }
+        waitUntilHidden(loginIdentifierField);
+    }
+
 }

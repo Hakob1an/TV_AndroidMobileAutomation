@@ -22,6 +22,9 @@ public class PackageDetailsPage extends BasePage {
 
     private final By toastText =
             AppiumBy.id("tv.mediastage.beetv:id/toastTV");
+    private final By backButton =
+            AppiumBy.id("tv.mediastage.beetv:id/navigationIcon");
+
 
     public PackageDetailsPage(AndroidDriver driver) {
         super(driver);
@@ -47,5 +50,8 @@ public class PackageDetailsPage extends BasePage {
         return wait.until(
                 ExpectedConditions.visibilityOfElementLocated(toastText)
         ).getText().trim();
+    }
+    public void tapBack() {
+        tap(backButton);
     }
 }

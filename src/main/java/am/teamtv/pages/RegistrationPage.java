@@ -15,7 +15,7 @@ public class RegistrationPage extends BasePage {
     }
 
     public boolean isRegistrationPageDisplayed() {
-        return isDisplayed(registrationScreenElement);
+        return wait.until(d -> isVisibleNow());
     }
 
     private final By backButton =
@@ -24,4 +24,16 @@ public class RegistrationPage extends BasePage {
     public void tapBack() {
         tap(backButton);
     }
+
+    public boolean isVisibleNow() {
+        return isVisibleNow(registrationScreenElement)
+                && isVisibleNow(backButton)
+                && !isVisibleNow(AppiumBy.id("tv.mediastage.beetv:id/loginContainer"))
+                && !isVisibleNow(AppiumBy.id("tv.mediastage.beetv:id/purchaseContainer"));
+    }
+
+    public void waitUntilClosed() {
+        wait.until(d -> !isVisibleNow());
+    }
+
 }

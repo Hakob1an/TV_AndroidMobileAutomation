@@ -1,9 +1,12 @@
 
 package am.teamtv.pages;
 
+import am.teamtv.pages.components.GuestSubscriptionPopup;
 import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
 
+import io.appium.java_client.android.nativekey.AndroidKey;
+import io.appium.java_client.android.nativekey.KeyEvent;
 import org.openqa.selenium.By;
 
 public class TariffDetailsPage extends BasePage {
@@ -45,4 +48,13 @@ public class TariffDetailsPage extends BasePage {
     public void tapBack() {
         tap(backButton);
     }
+
+    public void pressSystemBack() {
+        driver.pressKey(new KeyEvent(AndroidKey.BACK));
+    }
+
+    public boolean isVisibleNow() {
+        return isVisibleNow(detailsContainer);
+    }
+
 }

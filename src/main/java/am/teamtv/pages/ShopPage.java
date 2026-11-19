@@ -226,4 +226,9 @@ public class ShopPage extends BasePage {
         );
     }
 
+
+    public boolean isVisibleNow() {
+        return isVisibleNow(tariffsTab) && isVisibleNow(channelsTab);
+    }
+
 }

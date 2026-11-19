@@ -67,4 +67,17 @@ public abstract class BasePage {
             return false;
         }
     }
+
+    protected boolean isVisibleNow(By locator) {
+        try {
+            return driver.findElements(locator).stream().anyMatch(WebElement::isDisplayed);
+        } catch (org.openqa.selenium.StaleElementReferenceException e) {
+            return false;
+        }
+    }
+
+    protected void waitUntilHidden(By locator) {
+        wait.until(ExpectedConditions.invisibilityOfElementLocated(locator));
+    }
+
 }
