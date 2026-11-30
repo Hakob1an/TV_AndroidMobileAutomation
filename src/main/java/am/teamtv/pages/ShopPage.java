@@ -5,6 +5,7 @@ import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
 
 import org.openqa.selenium.By;
+import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -141,34 +142,32 @@ public class ShopPage extends BasePage {
     }
 
     public String openFirstAvailableChannel() {
-
-        wait.until(
-                ExpectedConditions.numberOfElementsToBeMoreThan(
-                        channelLogos, 0
-                )
-        );
-
-        List<WebElement> logos = driver.findElements(channelLogos);
-        List<WebElement> names = driver.findElements(channelNames);
-
-        for (int i = 0; i < logos.size(); i++) {
-
-            if (logos.get(i).isDisplayed()
-                    && logos.get(i).isEnabled()) {
-
-                String name = i < names.size()
-                        ? names.get(i).getText()
-                        : "Unknown channel";
-
-                logos.get(i).click();
-
-                return name;
+        // RecyclerView refreshes can replace logos between lookup and click.
+        // Re-query both lists on each poll; retry at most three stale snapshots.
+        int[] staleRetries = {0};
+        return new WebDriverWait(driver, Duration.ofSeconds(20))
+                .withMessage("No available channel could be opened in Shop")
+                .until(d -> {
+            try {
+                List<WebElement> logos = d.findElements(channelLogos);
+                List<WebElement> names = d.findElements(channelNames);
+                for (int i = 0; i < logos.size(); i++) {
+                    WebElement logo = logos.get(i);
+                    if (logo.isDisplayed() && logo.isEnabled()) {
+                        String name = i < names.size()
+                                ? names.get(i).getText() : "Unknown channel";
+                        logo.click();
+                        return name;
+                    }
+                }
+                return null;
+            } catch (StaleElementReferenceException e) {
+                if (++staleRetries[0] > 3) {
+                    throw e;
+                }
+                return null;
             }
-        }
-
-        throw new IllegalStateException(
-                "No available channel found in Shop"
-        );
+        });
     }
 
     public boolean isGooglePlayPaymentToastDisplayed() {

@@ -231,4 +231,17 @@ public class ChannelsPage extends BasePage {
 
         System.out.println("=====================");
     }
+
+    public ChannelDetailsPage openChannel(int index) {
+        List<WebElement> rows = getChannelRows();
+
+        if (index < 0 || index >= rows.size()) {
+            throw new IllegalArgumentException(
+                    "Channel index out of range: " + index
+            );
+        }
+
+        rows.get(index).click();
+        return new ChannelDetailsPage(driver);
+    }
 }

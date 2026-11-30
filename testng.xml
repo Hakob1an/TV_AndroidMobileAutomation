@@ -1,0 +1,14 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<suite name="TeamTV Android Automation" parallel="false">
+
+    <test name="Guest Mode Regression">
+        <classes>
+            <class name="am.teamtv.tests.auth.GuestChannelsTest"/>
+            <class name="am.teamtv.tests.auth.GuestShopTest"/>
+            <class name="am.teamtv.tests.auth.GuestProfileTest"/>
+            <class name="am.teamtv.tests.auth.GuestAuthenticationTest"/>
+        </classes>
+    </test>
+
+</suite>

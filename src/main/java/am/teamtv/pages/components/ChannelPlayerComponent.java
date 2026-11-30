@@ -1,5 +1,6 @@
 package am.teamtv.pages.components;
 
+import am.teamtv.pages.LoginPage;
 import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
 import org.openqa.selenium.By;
@@ -36,6 +37,12 @@ public class ChannelPlayerComponent {
 
     private final By currentProgramIndicator =
             AppiumBy.id(APP_ID + "nowIcon");
+
+    private final By qualityInfoContainer =
+            AppiumBy.id(APP_ID + "fullHDPromptLayout");
+
+    private final By qualityInfoLoginButton =
+            AppiumBy.id(APP_ID + "loginPromoButton");
 
     public ChannelPlayerComponent(AndroidDriver driver) {
         this.driver = driver;
@@ -104,6 +111,59 @@ public class ChannelPlayerComponent {
         return parseTime(getElapsedTime());
     }
 
+    // An advancing elapsed-time label is the playback signal exposed by this UI.
+    // Read directly inside the poll so the caller's timeout is not nested.
+    public boolean waitForPlaybackToAdvance(Duration timeout) {
+        long[] previous = {-1};
+        int[] advances = {0};
+        try {
+            return new WebDriverWait(driver, timeout).until(d -> {
+                try {
+                    var labels = d.findElements(elapsedTime);
+                    if (labels.isEmpty() || !labels.get(0).isDisplayed()) {
+                        var players = d.findElements(playerView);
+                        if (!players.isEmpty() && players.get(0).isDisplayed()) {
+                            players.get(0).click();
+                        }
+                        return false;
+                    }
+                    String text = labels.get(0).getText().trim();
+                    if (!text.matches("\\d+:\\d{2}(?::\\d{2})?")) {
+                        return false;
+                    }
+                    long current = parseTime(text);
+                    if (previous[0] >= 0 && current > previous[0]) {
+                        advances[0]++;
+                    } else if (current < previous[0]) {
+                        advances[0] = 0;
+                    }
+                    previous[0] = current;
+                    return advances[0] >= 2;
+                } catch (org.openqa.selenium.StaleElementReferenceException e) {
+                    return false;
+                }
+            });
+        } catch (org.openqa.selenium.TimeoutException e) {
+            return false;
+        }
+    }
+
+    public boolean waitForQualityInfoLogin(Duration timeout) {
+        try {
+            return new WebDriverWait(driver, timeout).until(d -> {
+                try {
+                    return isQualityInfoDisplayed()
+                            && d.findElements(qualityInfoLoginButton).stream()
+                            .anyMatch(element -> element.isDisplayed() && element.isEnabled());
+                } catch (org.openqa.selenium.StaleElementReferenceException e) {
+                    return false;
+                }
+            });
+        } catch (org.openqa.selenium.TimeoutException e) {
+            return false;
+        }
+    }
+
     public long getDurationSeconds() {
         return parseTime(getDurationTime());
     }
@@ -162,4 +222,50 @@ public class ChannelPlayerComponent {
             showControls();
         }
     }
+
+    public boolean isQualityInfoDisplayed() {
+        return driver.findElements(qualityInfoContainer)
+                .stream()
+                .anyMatch(WebElement::isDisplayed);
+    }
+
+    public boolean isQualityInfoLoginButtonDisplayed() {
+        return driver.findElements(qualityInfoLoginButton)
+                .stream()
+                .anyMatch(WebElement::isDisplayed);
+    }
+
+    public boolean isQualityInfoLoginButtonEnabled() {
+        return wait.until(
+                ExpectedConditions.visibilityOfElementLocated(
+                        qualityInfoLoginButton
+                )
+        ).isEnabled();
+    }
+
+    public LoginPage openLoginFromQualityInfo() {
+
+        wait.until(
+                ExpectedConditions.elementToBeClickable(
+                        qualityInfoLoginButton
+                )
+        ).click();
+
+        LoginPage loginPage = new LoginPage(driver);
+
+        wait.until(d -> loginPage.isLoginPageDisplayed());
+
+        return loginPage;
+    }
+
+    public boolean isQualityInfoAbsent() {
+        return driver.findElements(qualityInfoContainer)
+                .stream()
+                .noneMatch(WebElement::isDisplayed)
+                && driver.findElements(qualityInfoLoginButton)
+                .stream()
+                .noneMatch(WebElement::isDisplayed);
+    }
+
+
 }
