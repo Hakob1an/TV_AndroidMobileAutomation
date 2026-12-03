@@ -1,4 +1,3 @@
-
 package am.teamtv.pages.components;
 
 import io.appium.java_client.AppiumBy;
@@ -19,40 +18,38 @@ public class ChannelEpgComponent {
     private final AndroidDriver driver;
     private final WebDriverWait wait;
 
-    private static final String APP_ID = "tv.mediastage.beetv:id/";
-
     private final By daysContainer =
-            AppiumBy.id(APP_ID + "epg_days_tabslayout");
+            AppiumBy.id("tv.mediastage.beetv:id/epg_days_tabslayout");
 
     private final By epgViewPager =
-            AppiumBy.id(APP_ID + "epg_viewpager");
+            AppiumBy.id("tv.mediastage.beetv:id/epg_viewpager");
 
     private final By programsContainer =
-            AppiumBy.id(APP_ID + "day_epg_recyclerview");
+            AppiumBy.id("tv.mediastage.beetv:id/day_epg_recyclerview");
 
     private final By todayTab =
             AppiumBy.accessibilityId("Today");
 
     private final By programRows =
             AppiumBy.xpath(
-                    "//*[@resource-id='" + APP_ID +
-                            "day_epg_recyclerview']" +
-                            "/android.widget.LinearLayout"
+                    "//*[@resource-id='"
+                            + "tv.mediastage.beetv:id/day_epg_recyclerview']"
+                            + "/android.widget.LinearLayout"
             );
 
     private final By selectedDay =
             AppiumBy.xpath(
-                    "//*[@resource-id='" + APP_ID +
-                            "epg_days_tabslayout']" +
-                            "/android.widget.LinearLayout" +
-                            "/android.widget.LinearLayout[@selected='true']"
+                    "//*[@resource-id='"
+                            + "tv.mediastage.beetv:id/epg_days_tabslayout']"
+                            + "/android.widget.LinearLayout"
+                            + "/android.widget.LinearLayout[@selected='true']"
             );
 
     private final By programTitle =
-            AppiumBy.id(APP_ID + "program_title");
+            AppiumBy.id("tv.mediastage.beetv:id/program_title");
 
     private final By programTime =
-            AppiumBy.id(APP_ID + "program_time");
+            AppiumBy.id("tv.mediastage.beetv:id/program_time");
 
     public ChannelEpgComponent(AndroidDriver driver) {
         this.driver = driver;
@@ -62,12 +59,7 @@ public class ChannelEpgComponent {
         );
     }
 
-    // -------------------------
-    // Swipe helper
-    // -------------------------
-
     private void swipe(By locator, String direction) {
-
         WebElement element = wait.until(
                 ExpectedConditions.visibilityOfElementLocated(locator)
         );
@@ -85,42 +77,18 @@ public class ChannelEpgComponent {
         );
     }
 
-    // -------------------------
-    // EPG day navigation
-    // -------------------------
-
-    public void swipeDaysLeft() {
-        swipe(daysContainer, "left");
+    public void swipeFromDays(String direction) {
+        swipe(daysContainer, direction);
     }
 
-    public void swipeDaysRight() {
-        swipe(daysContainer, "right");
-    }
-
-    public void swipeToNextDay() {
-
+    public void swipeFromEpg(String direction) {
         String previousDay = getSelectedDay();
 
-        swipe(epgViewPager, "left");
+        swipe(epgViewPager, direction);
 
         wait.until(d -> {
             String currentDay = d.findElement(selectedDay)
                     .getAttribute("content-desc");
-
-            return currentDay != null && !currentDay.equals(previousDay);
-        });
-    }
-
-    public void swipeToPreviousDay() {
-
-        String previousDay = getSelectedDay();
-
-        swipe(epgViewPager, "right");
-
-        wait.until(d -> {
-            String currentDay = d.findElement(selectedDay)
-                    .getAttribute("content-desc");
-
             return currentDay != null && !currentDay.equals(previousDay);
         });
     }
@@ -144,90 +112,14 @@ public class ChannelEpgComponent {
         );
     }
 
-    public void selectToday() {
-
-        if (!isTodaySelected()) {
-            wait.until(
-                    ExpectedConditions.elementToBeClickable(todayTab)
-            ).click();
-        }
-
-        wait.until(d -> isTodaySelected());
-    }
-
-
-    public void selectNextDay() {
-
-        String previousDay = getSelectedDay();
-
-        By nextDay = AppiumBy.xpath(
-                "//*[@resource-id='tv.mediastage.beetv:id/epg_days_tabslayout']" +
-                        "/android.widget.LinearLayout" +
-                        "/android.widget.LinearLayout[@selected='true']" +
-                        "/following-sibling::android.widget.LinearLayout[1]"
-        );
-
-        wait.until(
-                ExpectedConditions.elementToBeClickable(nextDay)
-        ).click();
-
-        wait.until(d -> {
-            String currentDay = d.findElement(selectedDay)
-                    .getAttribute("content-desc");
-
-            return currentDay != null && !currentDay.equals(previousDay);
-        });
-    }
-
-
-
-    public void selectPreviousDay() {
-
-        By dayTabs = AppiumBy.xpath(
-                "//*[@resource-id='" + APP_ID +
-                        "epg_days_tabslayout']" +
-                        "/android.widget.LinearLayout" +
-                        "/android.widget.LinearLayout"
-        );
-
-        List<WebElement> tabs = driver.findElements(dayTabs);
-
-        int selectedIndex = -1;
-
-        for (int i = 0; i < tabs.size(); i++) {
-            if (Boolean.parseBoolean(
-                    tabs.get(i).getAttribute("selected")
-            )) {
-                selectedIndex = i;
-                break;
-            }
-        }
-
-        if (selectedIndex <= 0) {
-            throw new IllegalStateException(
-                    "No previous EPG day available"
-            );
-        }
-
-        String expectedDay =
-                tabs.get(selectedIndex - 1)
-                        .getAttribute("content-desc");
-
-        tabs.get(selectedIndex - 1).click();
-
-        wait.until(d ->
-                expectedDay.equals(getSelectedDay())
-        );
-    }
-
-
     public void selectDay(String dayDescription) {
 
         By day = AppiumBy.xpath(
-                "//*[@resource-id='" + APP_ID +
-                        "epg_days_tabslayout']" +
-                        "//*[@content-desc=" +
-                        xpathLiteral(dayDescription) + "]"
+                "//*[@resource-id='"
+                        + "tv.mediastage.beetv:id/epg_days_tabslayout']"
+                        + "//*[@content-desc="
+                        + xpathLiteral(dayDescription)
+                        + "]"
         );
 
         WebElement dayElement = wait.until(
@@ -248,10 +140,6 @@ public class ChannelEpgComponent {
         );
     }
 
-    // -------------------------
-    // EPG program scrolling
-    // -------------------------
-
     public void scrollProgramsDown() {
         swipe(programsContainer, "up");
     }
@@ -259,10 +147,6 @@ public class ChannelEpgComponent {
     public void scrollProgramsUp() {
         swipe(programsContainer, "down");
     }
-
-    // -------------------------
-    // Program information
-    // -------------------------
 
     private List<WebElement> getVisiblePrograms() {
         return driver.findElements(programRows);
@@ -280,7 +164,6 @@ public class ChannelEpgComponent {
     }
 
     public String getProgramTitle(int index) {
-
         return getVisiblePrograms()
                 .get(index)
                 .findElement(programTitle)
@@ -288,7 +171,6 @@ public class ChannelEpgComponent {
     }
 
     public String getProgramTime(int index) {
-
         return getVisiblePrograms()
                 .get(index)
                 .findElement(programTime)
@@ -296,7 +178,6 @@ public class ChannelEpgComponent {
     }
 
     public List<String> getVisibleProgramTimes() {
-
         return getVisiblePrograms()
                 .stream()
                 .map(row ->
@@ -305,19 +186,13 @@ public class ChannelEpgComponent {
                 .toList();
     }
 
-    // -------------------------
-    // Program selection
-    // -------------------------
-
     public void selectProgram(int index) {
-
         WebElement program = getVisiblePrograms().get(index);
 
         program.click();
     }
 
     public void selectProgramByTitle(String title) {
-
         WebElement program = getVisiblePrograms()
                 .stream()
                 .filter(row ->
@@ -335,12 +210,8 @@ public class ChannelEpgComponent {
         program.click();
     }
 
-    // -------------------------
-    // XPath helper
-    // -------------------------
 
     private String xpathLiteral(String value) {
-
         if (!value.contains("'")) {
             return "'" + value + "'";
         }
@@ -368,7 +239,6 @@ public class ChannelEpgComponent {
     }
 
     public void selectFirstVisibleProgram() {
-
         waitForProgramsToLoad();
 
         List<WebElement> programs = getVisiblePrograms();

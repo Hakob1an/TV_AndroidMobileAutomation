@@ -18,6 +18,7 @@ import org.openqa.selenium.TimeoutException;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 public abstract class BaseGuestTest extends BaseTest {
 
@@ -25,7 +26,6 @@ public abstract class BaseGuestTest extends BaseTest {
 
     @BeforeMethod(alwaysRun = true)
     public void prepareGuestMode(Method method) {
-
         log.info("========== Preparing test: {} ==========",
                 method.getName());
 
@@ -38,8 +38,6 @@ public abstract class BaseGuestTest extends BaseTest {
         Test test = method.getAnnotation(Test.class);
         if (test != null && java.util.Arrays.asList(test.groups())
                 .contains("preserve-authenticated-session")) {
-            // GUEST-020 relies on GUEST-019 in this same driver session.
-            // Return before any Profile navigation or logout.
             log.info("Preserving authenticated session established by GUEST-019");
             return;
         }
@@ -52,7 +50,6 @@ public abstract class BaseGuestTest extends BaseTest {
                 Duration.ofSeconds(20)
         );
 
-        // Wait for Welcome or main application screen.
         wait.until(d ->
                 welcomePage.isWelcomePageDisplayed()
                         ||
@@ -63,10 +60,7 @@ public abstract class BaseGuestTest extends BaseTest {
                         ).isEmpty()
         );
 
-        // If the app is on its main screen, determine
-        // whether the user is authenticated.
         if (!welcomePage.isWelcomePageDisplayed()) {
-
             log.info("Main application screen detected");
 
             profilePage.openProfile();
@@ -76,23 +70,16 @@ public abstract class BaseGuestTest extends BaseTest {
             try {
                 authenticated =
                         profilePage.isLogoutButtonDisplayed();
-
             } catch (NoSuchElementException |
                      TimeoutException e) {
-
-                // Logout control was not found in Profile.
                 authenticated = false;
             }
 
             if (authenticated) {
-
                 log.info("Authenticated session detected");
 
                 profilePage.tapLogout();
 
-                // This expects logout to return to Welcome.
-                // A confirmation dialog must be handled
-                // separately if TeamTV displays one.
                 wait.until(d ->
                         welcomePage.isWelcomePageDisplayed()
                 );
@@ -101,9 +88,7 @@ public abstract class BaseGuestTest extends BaseTest {
             }
         }
 
-        // Enter Guest Mode from Welcome.
         if (welcomePage.isWelcomePageDisplayed()) {
-
             log.info("Welcome screen detected");
 
             welcomePage.selectEnglishLanguage();
@@ -112,7 +97,6 @@ public abstract class BaseGuestTest extends BaseTest {
             log.info("Entered Guest Mode");
         }
 
-        // Navigate to Channels and verify Guest Mode.
         guestPage.openChannels();
 
         Assert.assertTrue(
@@ -124,10 +108,7 @@ public abstract class BaseGuestTest extends BaseTest {
     }
 
     protected ChannelDetailsPage openChannelForEpgCheck() {
-        guestPage.openChannels();
-
-        ChannelsPage channelsPage =
-                new ChannelsPage(DriverManager.getDriver());
+        ChannelsPage channelsPage = guestPage.openChannels();
         channelsPage.openAllChannels();
         channelsPage.waitForChannelsToLoad();
 
@@ -140,75 +121,151 @@ public abstract class BaseGuestTest extends BaseTest {
                 "No channels available for EPG testing"
         );
 
-        ChannelDetailsPage detailsPage = channelsPage.openFirstChannel();
+        int count = channelsPage.getVisibleChannelCount();
+        int index = ThreadLocalRandom.current().nextInt(0, count);
+        ChannelDetailsPage detailsPage = channelsPage.openChannel(index);
+
         Assert.assertTrue(
                 detailsPage.isChannelDetailsDisplayed(),
                 "Channel Details screen did not open"
         );
         Assert.assertTrue(detailsPage.isEpgDisplayed(), "EPG is missing");
+
         return detailsPage;
     }
 
-    protected ChannelDetailsPage openPlayableChannel(int maxAttempts, boolean requireQualityInfo) {
+    protected ChannelDetailsPage openPlayableChannel(int maxAttempts) {
         if (maxAttempts < 1) {
             throw new IllegalArgumentException("maxAttempts must be positive");
         }
-        AndroidDriver driver = DriverManager.getDriver();
-        guestPage.openChannels();
-        ChannelsPage channels = new ChannelsPage(driver);
+
+        ChannelsPage channels = guestPage.openChannels();
         channels.openAllChannels();
         channels.waitForChannelsToLoad();
 
         int limit = Math.min(maxAttempts, channels.getVisibleChannelCount());
-        java.util.List<String> attempts = new java.util.ArrayList<>();
+        List<String> attempts = new java.util.ArrayList<>();
+
         for (int index = 0; index < limit; index++) {
-            // Re-query rows after each return; do not reuse stale WebElements.
-            Assert.assertTrue(channels.getVisibleChannelCount() > index,
-                    "Channel list changed while selecting the next candidate");
+            Assert.assertTrue(
+                    channels.getVisibleChannelCount() > index,
+                    "Channel list changed while selecting the next candidate"
+            );
+
             ChannelDetailsPage details = channels.openChannel(index);
             boolean selected = false;
             Throwable failure = null;
+
             try {
-                Assert.assertTrue(details.isChannelDetailsDisplayed(),
-                        "Channel Details did not open for row " + index);
+                Assert.assertTrue(
+                        details.isChannelDetailsDisplayed(),
+                        "Channel Details did not open for row " + index
+                );
+
                 String name = details.getChannelName();
-                log.info("Trying channel {} of {}: {}", index + 1, limit, name);
-                ChannelPlayerComponent player = details.player();
-                boolean playing = player.waitForPlaybackToAdvance(Duration.ofSeconds(15));
-                boolean suitable = playing && (!requireQualityInfo
-                        || player.waitForQualityInfoLogin(Duration.ofSeconds(5)));
-                if (suitable) {
+                log.info("Checking playback for channel {} of {}: {}", index + 1, limit, name);
+
+                if (details.player().waitForPlaybackToAdvance(Duration.ofSeconds(15))) {
                     selected = true;
-                    log.info("Selected playable channel: {}", name);
                     return details;
                 }
-                String reason = playing ? "Quality Info Login unavailable" : "playback did not advance";
-                attempts.add(name + ": " + reason);
-                log.info("Trying next channel because {}: {}", name, reason);
+
+                attempts.add(name + ": playback did not advance");
             } catch (RuntimeException | AssertionError e) {
                 failure = e;
                 throw e;
             } finally {
                 if (!selected) {
-                    try {
-                        details.tapBack();
-                        details.waitUntilClosed();
-                        Assert.assertTrue(channels.isChannelsScreenDisplayed(),
-                                "Failed to return to Channels after a candidate");
-                        Assert.assertTrue(channels.isSelectedListDisplayed(),
-                                "All Channels is not active after Back");
-                        channels.waitForChannelsToLoad();
-                    } catch (RuntimeException | AssertionError cleanupFailure) {
-                        if (failure != null) {
-                            failure.addSuppressed(cleanupFailure);
-                        } else {
-                            throw cleanupFailure;
-                        }
-                    }
+                    returnToAllChannels(channels, details, failure);
                 }
             }
         }
-        throw new AssertionError("No suitable playable channel among " + limit
-                + " loaded rows. Attempts: " + String.join("; ", attempts));
+
+        throw new AssertionError(
+                "No playable channel among " + limit
+                        + " loaded rows. Attempts: " + String.join("; ", attempts)
+        );
+    }
+
+    protected ChannelDetailsPage openChannelWithQualityInfo(int maxAttempts) {
+        if (maxAttempts < 1) {
+            throw new IllegalArgumentException("maxAttempts must be positive");
+        }
+
+        ChannelsPage channels = guestPage.openChannels();
+        channels.openAllChannels();
+        channels.waitForChannelsToLoad();
+
+        int limit = Math.min(maxAttempts, channels.getVisibleChannelCount());
+        List<String> attempts = new java.util.ArrayList<>();
+
+        for (int index = 0; index < limit; index++) {
+            Assert.assertTrue(
+                    channels.getVisibleChannelCount() > index,
+                    "Channel list changed while selecting the next candidate"
+            );
+
+            ChannelDetailsPage details = channels.openChannel(index);
+            boolean selected = false;
+            Throwable failure = null;
+
+            try {
+                Assert.assertTrue(
+                        details.isChannelDetailsDisplayed(),
+                        "Channel Details did not open for row " + index
+                );
+
+                String name = details.getChannelName();
+                log.info("Checking Quality Info Login for channel {} of {}: {}",
+                        index + 1, limit, name);
+
+                if (details.player().waitForQualityInfoLogin(Duration.ofSeconds(5))) {
+                    selected = true;
+                    return details;
+                }
+
+                attempts.add(name + ": Quality Info Login unavailable");
+            } catch (RuntimeException | AssertionError e) {
+                failure = e;
+                throw e;
+            } finally {
+                if (!selected) {
+                    returnToAllChannels(channels, details, failure);
+                }
+            }
+        }
+
+        throw new AssertionError(
+                "No channel with Quality Info Login among " + limit
+                        + " loaded rows. Attempts: " + String.join("; ", attempts)
+        );
+    }
+
+    private void returnToAllChannels(
+            ChannelsPage channels,
+            ChannelDetailsPage details,
+            Throwable originalFailure
+    ) {
+        try {
+            details.tapBack();
+            details.waitUntilClosed();
+
+            Assert.assertTrue(
+                    channels.isChannelsScreenDisplayed(),
+                    "Failed to return to Channels after a candidate"
+            );
+            Assert.assertTrue(
+                    channels.isSelectedListDisplayed(),
+                    "All Channels is not active after Back"
+            );
+
+            channels.waitForChannelsToLoad();
+        } catch (RuntimeException | AssertionError cleanupFailure) {
+            if (originalFailure != null) {
+                originalFailure.addSuppressed(cleanupFailure);
+            } else {
+                throw cleanupFailure;
+            }
+        }
     }
 }

@@ -1,8 +1,9 @@
-
 package am.teamtv.pages;
 
 import io.appium.java_client.android.AndroidDriver;
 
+import io.appium.java_client.android.nativekey.AndroidKey;
+import io.appium.java_client.android.nativekey.KeyEvent;
 import org.openqa.selenium.By;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebElement;
@@ -17,6 +18,8 @@ public abstract class BasePage {
     protected final AndroidDriver driver;
     protected final WebDriverWait wait;
 
+    protected final By backButton = By.id("tv.mediastage.beetv:id/navigationIcon");
+
     protected BasePage(AndroidDriver driver) {
 
         this.driver = driver;
@@ -27,26 +30,30 @@ public abstract class BasePage {
         );
     }
 
-    // Wait until an element becomes visible
     protected WebElement waitForVisible(By locator) {
         return wait.until(
                 ExpectedConditions.visibilityOfElementLocated(locator)
         );
     }
 
-    // Wait until an element becomes clickable
     protected WebElement waitForClickable(By locator) {
         return wait.until(
                 ExpectedConditions.elementToBeClickable(locator)
         );
     }
 
-    // Tap an element
     protected void tap(By locator) {
         waitForClickable(locator).click();
     }
 
-    // Clear and enter text
+    public void tapBack() {
+        tap(backButton);
+    }
+
+    public void tapSystemBackButton() {
+        driver.pressKey(new KeyEvent(AndroidKey.BACK));
+    }
+
     protected void type(By locator, String text) {
         WebElement element = waitForVisible(locator);
 
@@ -54,12 +61,10 @@ public abstract class BasePage {
         element.sendKeys(text);
     }
 
-    // Read an element's text
     protected String getText(By locator) {
         return waitForVisible(locator).getText();
     }
 
-    // Check whether an element is visible
     protected boolean isDisplayed(By locator) {
         try {
             return waitForVisible(locator).isDisplayed();

@@ -1,9 +1,12 @@
-
 package am.teamtv.pages;
 
 import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
+import io.appium.java_client.android.nativekey.AndroidKey;
+import io.appium.java_client.android.nativekey.KeyEvent;
 
+import io.appium.java_client.android.nativekey.AndroidKey;
+import io.appium.java_client.android.nativekey.KeyEvent;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -14,7 +17,6 @@ public class LoginPage extends BasePage {
 
     private static final Logger log = LoggerFactory.getLogger(LoginPage.class);
 
-    // ==================== Locators ====================
 
     private final By loginIdentifierField =
             AppiumBy.id("tv.mediastage.beetv:id/emailET");
@@ -37,22 +39,11 @@ public class LoginPage extends BasePage {
     private final By registrationButton =
             AppiumBy.id("tv.mediastage.beetv:id/registrationTv");
 
-    private final By backButton =
-            AppiumBy.id("tv.mediastage.beetv:id/navigationIcon");
-
-    private final By loginIdentifierError =
-            By.xpath(
-                    "//*[@resource-id='tv.mediastage.beetv:id/loginPhoneComponent']" +
-                            "//*[@resource-id='tv.mediastage.beetv:id/errorText']"
-            );
-
     private final By passwordError =
             By.xpath(
                     "//*[@resource-id='tv.mediastage.beetv:id/loginPasswordComponent']" +
                             "//*[@resource-id='tv.mediastage.beetv:id/errorText']"
             );
-
-    // ==================== Constants ====================
 
     private static final String USERNAME_HINT = "Username";
     private static final String EMAIL_HINT = "Email";
@@ -60,17 +51,16 @@ public class LoginPage extends BasePage {
     private static final String SWITCH_TO_EMAIL = "Log In with email";
     private static final String SWITCH_TO_USERNAME = "Log In with username";
 
-    // ==================== Constructor ====================
 
     public LoginPage(AndroidDriver driver) {
         super(driver);
     }
 
-    // ==================== Screen Verification ====================
 
     public boolean isLoginPageDisplayed() {
         return isDisplayed(loginIdentifierField)
-                && isDisplayed(passwordField);
+                && isDisplayed(passwordField)
+                && isDisplayed(loginButton);
     }
 
     public boolean isVisibleNow() {
@@ -93,8 +83,6 @@ public class LoginPage extends BasePage {
     public boolean isSwitchLoginModeButtonDisplayed() {
         return isDisplayed(switchLoginModeButton);
     }
-
-    // ==================== Login Mode ====================
 
     public String getLoginIdentifierHint() {
         return waitForVisible(loginIdentifierField)
@@ -132,8 +120,6 @@ public class LoginPage extends BasePage {
         wait.until(driver -> isEmailLoginMode());
     }
 
-    // ==================== Input Actions ====================
-
     public void enterLoginIdentifier(String identifier) {
         type(loginIdentifierField, identifier);
     }
@@ -155,8 +141,6 @@ public class LoginPage extends BasePage {
         clearPassword();
     }
 
-    // ==================== Login Actions ====================
-
     public void tapLogin() {
         tap(loginButton);
     }
@@ -171,8 +155,6 @@ public class LoginPage extends BasePage {
         return waitForVisible(loginButton).isEnabled();
     }
 
-    // ==================== Password Visibility ====================
-
     public void togglePasswordVisibility() {
         tap(passwordVisibilityButton);
     }
@@ -184,37 +166,13 @@ public class LoginPage extends BasePage {
         );
     }
 
-    // ==================== Validation Errors ====================
-
-    public String getLoginIdentifierError() {
-        return wait.until(driver -> {
-            WebElement error = driver.findElement(loginIdentifierError);
-            String text = error.getText();
-
-            return text != null && !text.trim().isEmpty()
-                    ? text
-                    : null;
-        });
-    }
-
     public String getPasswordError() {
         return wait.until(driver -> {
             WebElement error = driver.findElement(passwordError);
             String text = error.getText();
 
-            return text != null && !text.trim().isEmpty()
-                    ? text
-                    : null;
+            return text.isBlank() ? text : null;
         });
-    }
-
-    public boolean hasLoginIdentifierError() {
-        return driver.findElements(loginIdentifierError)
-                .stream()
-                .anyMatch(element ->
-                        element.isDisplayed()
-                                && !element.getText().trim().isEmpty()
-                );
     }
 
     public boolean hasPasswordError() {
@@ -226,18 +184,12 @@ public class LoginPage extends BasePage {
                 );
     }
 
-    // ==================== Navigation ====================
-
     public void tapForgotPassword() {
         tap(forgotPasswordButton);
     }
 
     public void tapRegistration() {
         tap(registrationButton);
-    }
-
-    public void tapBack() {
-        tap(backButton);
     }
 
     public void returnFromLogin() {
@@ -254,7 +206,6 @@ public class LoginPage extends BasePage {
     }
 
     public String describeCurrentScreen() {
-        // Report screen markers only; never log credentials or the page source.
         return "package=" + driver.getCurrentPackage()
                 + ", activity=" + driver.currentActivity()
                 + ", login=" + isVisibleNow()

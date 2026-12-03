@@ -11,6 +11,7 @@ import org.testng.SkipException;
 import org.testng.annotations.Test;
 
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class GuestChannelsTest extends BaseGuestTest {
 
@@ -19,7 +20,6 @@ public class GuestChannelsTest extends BaseGuestTest {
             description = "AUTH-009: Verify Guest navigation UI"
     )
     public void verifyGuestNavigationUI() {
-
         log.info("Verifying Guest navigation tabs");
 
         Assert.assertTrue(
@@ -55,16 +55,17 @@ public class GuestChannelsTest extends BaseGuestTest {
             description = "AUTH-009: Verify channel list in Guest Mode"
     )
     public void verifyGuestChannelList() {
-
+        guestPage.openChannels();
+        ChannelsPage channelsPage = new ChannelsPage(DriverManager.getDriver());
         log.info("Checking channels in Guest Mode");
 
         Assert.assertTrue(
-                guestPage.isChannelsListDisplayed(),
+                channelsPage.isSelectedListDisplayed(),
                 "Channel list is not displayed"
         );
 
         Assert.assertTrue(
-                guestPage.hasChannels(),
+                channelsPage.hasChannels(),
                 "No channels were loaded in Guest Mode"
         );
 
@@ -76,18 +77,11 @@ public class GuestChannelsTest extends BaseGuestTest {
             description = "AUTH-014: Verify Guest can add a channel to Favorites"
     )
     public void verifyGuestCanAddChannelToFavorites() {
-
         log.info("Verifying Guest Favorites functionality");
 
-        guestPage.openChannels();
-
-        ChannelsPage channelsPage =
-                new ChannelsPage(DriverManager.getDriver());
+        ChannelsPage channelsPage = guestPage.openChannels();
 
         channelsPage.openAllChannels();
-
-        // TEMPORARY DEBUG: must run before waiting.
-        //channelsPage.debugChannelLocators();
 
         channelsPage.waitForChannelsToLoad();
 
@@ -101,7 +95,9 @@ public class GuestChannelsTest extends BaseGuestTest {
                 "No channels available"
         );
 
-        String channelName = channelsPage.getFirstChannelName();
+        int count = channelsPage.getVisibleChannelCount();
+        int index = ThreadLocalRandom.current().nextInt(0, count);
+        String channelName = channelsPage.getChannelName(index);
 
         log.info("Selected channel: {}", channelName);
 
@@ -118,12 +114,12 @@ public class GuestChannelsTest extends BaseGuestTest {
                     channelName
             );
 
-            channelsPage.toggleFirstChannelFavorite();
+            channelsPage.toggleChannelFavorite(index);
         }
 
         log.info("Adding channel to Favorites: {}", channelName);
 
-        channelsPage.toggleFirstChannelFavorite();
+        channelsPage.toggleChannelFavorite(index);
 
         channelsPage.openMyList();
 
@@ -148,7 +144,7 @@ public class GuestChannelsTest extends BaseGuestTest {
 
         if (!wasAlreadyFavorite) {
 
-            channelsPage.toggleFirstChannelFavorite();
+            channelsPage.toggleChannelFavorite(index);
 
             log.info(
                     "Removed test channel from Favorites: {}",

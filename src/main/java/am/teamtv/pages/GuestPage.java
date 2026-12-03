@@ -1,4 +1,3 @@
-
 package am.teamtv.pages;
 
 import io.appium.java_client.AppiumBy;
@@ -27,11 +26,11 @@ public class GuestPage extends BasePage {
     private final By vodTab =
             AppiumBy.id("tv.mediastage.beetv:id/vodTab");
 
+
     public GuestPage(AndroidDriver driver) {
         super(driver);
     }
 
-    // Identify the Guest Channels screen
     public boolean isGuestPageDisplayed() {
 
         return isDisplayed(channelsList)
@@ -42,34 +41,6 @@ public class GuestPage extends BasePage {
                 && !isVodTabDisplayed();
     }
 
-    // Verify channel list
-    public boolean isChannelsListDisplayed() {
-        return isDisplayed(channelsList);
-    }
-
-    // Wait for actual channel items
-    public boolean hasChannels() {
-
-        By channelItems = AppiumBy.xpath(
-                "//*[@resource-id='tv.mediastage.beetv:id/rvChannels']"
-                        + "/android.widget.LinearLayout"
-        );
-
-        try {
-            wait.until(
-                    ExpectedConditions.numberOfElementsToBeMoreThan(
-                            channelItems, 0
-                    )
-            );
-
-            return true;
-
-        } catch (org.openqa.selenium.TimeoutException e) {
-            return false;
-        }
-    }
-
-    // Navigation visibility
     public boolean isChannelsTabDisplayed() {
         return isDisplayed(channelsTab);
     }
@@ -90,18 +61,18 @@ public class GuestPage extends BasePage {
         return !driver.findElements(vodTab).isEmpty();
     }
 
-    // Navigation actions
-    public void openChannels() {
+    public ChannelsPage openChannels() {
         tap(channelsTab);
+        return new ChannelsPage(driver);
     }
 
-    public void openShop() {
+    public ShopPage openShop() {
         tap(shopTab);
+        return new ShopPage(driver);
     }
 
     public SubscriptionsPage openSubscriptions() {
         tap(subscriptionTab);
         return new SubscriptionsPage(driver);
     }
-
 }

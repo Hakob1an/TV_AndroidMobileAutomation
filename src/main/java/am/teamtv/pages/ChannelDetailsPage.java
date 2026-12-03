@@ -1,4 +1,3 @@
-
 package am.teamtv.pages;
 
 import am.teamtv.pages.components.ChannelEpgComponent;
@@ -32,9 +31,6 @@ public class ChannelDetailsPage extends BasePage {
                             "//*[@resource-id='tv.mediastage.beetv:id/my_list_icon']"
             );
 
-    private final By backButton =
-            AppiumBy.id("tv.mediastage.beetv:id/navigationIcon");
-
     private final ChannelEpgComponent epg;
     private final ChannelPlayerComponent player;
 
@@ -67,14 +63,6 @@ public class ChannelDetailsPage extends BasePage {
 
     public ChannelEpgComponent epg() {
         return epg;
-    }
-
-    public void tapBack() {
-        tap(backButton);
-    }
-
-    public void pressSystemBack() {
-        driver.pressKey(new KeyEvent(AndroidKey.BACK));
     }
 
     public void waitUntilClosed() {

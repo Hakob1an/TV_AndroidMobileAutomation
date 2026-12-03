@@ -1,4 +1,3 @@
-
 package am.teamtv.pages;
 
 import io.appium.java_client.AppiumBy;
@@ -17,7 +16,6 @@ public class WelcomePage extends BasePage {
     private final By skipButton =
             AppiumBy.id("tv.mediastage.beetv:id/skipBtn");
 
-
     private final By armenianLanguage =
             AppiumBy.id("tv.mediastage.beetv:id/lang1");
 
@@ -34,14 +32,12 @@ public class WelcomePage extends BasePage {
         super(driver);
     }
 
-    // Verify the complete Welcome screen
     public boolean isWelcomePageDisplayed() {
         return isLoginButtonDisplayed()
                 && isSignUpButtonDisplayed()
                 && isSkipButtonDisplayed();
     }
 
-    // Verify individual buttons
     public boolean isLoginButtonDisplayed() {
         return isDisplayed(loginButton);
     }
@@ -54,7 +50,6 @@ public class WelcomePage extends BasePage {
         return isDisplayed(skipButton);
     }
 
-    // Read displayed button text
     public String getLoginButtonText() {
         return getText(loginButton);
     }
@@ -67,7 +62,6 @@ public class WelcomePage extends BasePage {
         return getText(skipButton);
     }
 
-    // Navigation actions
     public LoginPage openLogin() {
         tap(loginButton);
         return new LoginPage(driver);
@@ -81,25 +75,21 @@ public class WelcomePage extends BasePage {
         tap(skipButton);
     }
 
+    //checks if english is already selected. If not, selects it
     public void selectEnglishLanguage() {
 
-        // If English is already selected, do nothing
         if (isEnglishLanguageSelected()) {
             return;
         }
 
-        // Open the language selector
         tap(languageMenuButton);
 
-        // Wait for ENG to appear and select it
         tap(englishLanguage);
 
-        // Verify that English was applied
         wait.until(d -> isEnglishLanguageSelected());
     }
 
     public boolean isEnglishLanguageSelected() {
-        return "Log In".equals(getLoginButtonText());
+        return waitForVisible(englishLanguage).isSelected();
     }
-
 }

@@ -1,4 +1,3 @@
-
 package am.teamtv.base;
 
 import am.teamtv.driver.DriverManager;
@@ -21,14 +20,14 @@ public class BaseTest {
                 getClass().getSimpleName());
 
         try {
-            log.info("Initializing Appium driver");
+            log.info("Initializing Appium driver.");
 
             DriverManager.initializeDriver();
 
-            log.info("Appium driver initialized successfully");
+            log.info("Appium driver initialized successfully.");
 
         } catch (Exception e) {
-            log.error("Failed to initialize test class", e);
+            log.error("Failed to initialize test class.", e);
             throw e;
         }
     }
@@ -42,10 +41,10 @@ public class BaseTest {
         try {
             DriverManager.quitDriver();
 
-            log.info("Appium driver closed successfully");
+            log.info("Appium driver closed successfully.");
 
         } catch (Exception e) {
-            log.error("Failed to close Appium driver", e);
+            log.error("Failed to close Appium driver.", e);
             throw e;
         }
     }

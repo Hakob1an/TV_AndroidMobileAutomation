@@ -1,4 +1,3 @@
-
 package am.teamtv.pages;
 
 import io.appium.java_client.AppiumBy;
@@ -28,7 +27,7 @@ public class ChannelsPage extends BasePage {
             AppiumBy.accessibilityId("All");
 
     private final By myListTab =
-            AppiumBy.accessibilityId("My list");
+            AppiumBy.accessibilityId("My Channels");
 
     private final By allChannelsList =
             AppiumBy.xpath(
@@ -67,7 +66,6 @@ public class ChannelsPage extends BasePage {
     public void selectList(ChannelList list) {
         By tab = list == ChannelList.ALL ? allTab : myListTab;
 
-        // Don't tap a tab that's already selected.
         if (!Boolean.parseBoolean(
                 driver.findElement(tab).getAttribute("selected")
         )) {
@@ -129,7 +127,6 @@ public class ChannelsPage extends BasePage {
         return getChannelRows().size();
     }
 
-
     private List<WebElement> getChannelRows() {
 
         String containerId = selectedList == ChannelList.ALL
@@ -145,12 +142,13 @@ public class ChannelsPage extends BasePage {
         return driver.findElements(rows);
     }
 
+    public String getChannelName(int index) {
+        List<WebElement> channelRows = getChannelRows();
+        if (index < 0 || index >= channelRows.size()) {
+            throw new IndexOutOfBoundsException("Index: " + index + ", Size: " + channelRows.size());
+        }
 
-    public String getFirstChannelName() {
-        return getChannelRows()
-                .get(0)
-                .findElement(channelName)
-                .getText();
+        return channelRows.get(index).findElement(channelName).getText();
     }
 
     public boolean containsChannel(String name) {
@@ -162,13 +160,19 @@ public class ChannelsPage extends BasePage {
                 );
     }
 
-    public ChannelDetailsPage openFirstChannel() {
-        getChannelRows().get(0).click();
+    public ChannelDetailsPage openChannel(int index) {
+        List<WebElement> rows = getChannelRows();
+
+        if (index < 0 || index >= rows.size()) {
+            throw new IndexOutOfBoundsException("Index: " + index + ", Size: " + rows.size());
+        }
+
+        rows.get(index).click();
         return new ChannelDetailsPage(driver);
     }
 
-    public void toggleFirstChannelFavorite() {
-        getChannelRows().get(0)
+    public void toggleChannelFavorite(int index) {
+        getChannelRows().get(index)
                 .findElement(favoriteIcon)
                 .click();
     }
@@ -188,6 +192,16 @@ public class ChannelsPage extends BasePage {
         );
     }
 
+    public boolean hasChannels() {
+        try {
+            waitForChannelsToLoad();
+            return true;
+        } catch (org.openqa.selenium.TimeoutException e) {
+            return false;
+        }
+    }
+
+    //========================DEBUG=================================
     public void debugChannelLocators() {
 
         By allContainer = AppiumBy.id(
@@ -230,18 +244,5 @@ public class ChannelsPage extends BasePage {
         );
 
         System.out.println("=====================");
-    }
-
-    public ChannelDetailsPage openChannel(int index) {
-        List<WebElement> rows = getChannelRows();
-
-        if (index < 0 || index >= rows.size()) {
-            throw new IllegalArgumentException(
-                    "Channel index out of range: " + index
-            );
-        }
-
-        rows.get(index).click();
-        return new ChannelDetailsPage(driver);
     }
 }

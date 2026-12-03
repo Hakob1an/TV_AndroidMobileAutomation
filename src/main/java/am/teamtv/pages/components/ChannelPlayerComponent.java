@@ -13,36 +13,33 @@ import java.time.Duration;
 import java.util.Map;
 
 public class ChannelPlayerComponent {
-
-    private static final String APP_ID =
-            "tv.mediastage.beetv:id/";
-
     private final AndroidDriver driver;
     private final WebDriverWait wait;
 
     private final By playerView =
-            AppiumBy.id(APP_ID + "internalPlayerView");
+            AppiumBy.id("tv.mediastage.beetv:id/internalPlayerView");
 
     private final By seekbar =
-            AppiumBy.id(APP_ID + "playerSeekbar");
+            AppiumBy.id("tv.mediastage.beetv:id/playerSeekbar");
 
     private final By elapsedTime =
-            AppiumBy.id(APP_ID + "elapsedTimeTV");
+            AppiumBy.id("tv.mediastage.beetv:id/elapsedTimeTV");
 
     private final By durationTime =
-            AppiumBy.id(APP_ID + "durationTimeTV");
+            AppiumBy.id("tv.mediastage.beetv:id/durationTimeTV");
 
     private final By playPauseButton =
-            AppiumBy.id(APP_ID + "mPausePlay");
+            AppiumBy.id("tv.mediastage.beetv:id/mPausePlay");
 
     private final By currentProgramIndicator =
-            AppiumBy.id(APP_ID + "nowIcon");
+            AppiumBy.id("tv.mediastage.beetv:id/nowIcon");
 
     private final By qualityInfoContainer =
-            AppiumBy.id(APP_ID + "fullHDPromptLayout");
+            AppiumBy.id("tv.mediastage.beetv:id/fullHDPromptLayout");
 
     private final By qualityInfoLoginButton =
-            AppiumBy.id(APP_ID + "loginPromoButton");
+            AppiumBy.id("tv.mediastage.beetv:id/loginPromoButton");
+
 
     public ChannelPlayerComponent(AndroidDriver driver) {
         this.driver = driver;
@@ -111,8 +108,6 @@ public class ChannelPlayerComponent {
         return parseTime(getElapsedTime());
     }
 
-    // An advancing elapsed-time label is the playback signal exposed by this UI.
-    // Read directly inside the poll so the caller's timeout is not nested.
     public boolean waitForPlaybackToAdvance(Duration timeout) {
         long[] previous = {-1};
         int[] advances = {0};

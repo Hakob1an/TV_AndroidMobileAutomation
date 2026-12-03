@@ -202,6 +202,20 @@ public class LoginTest extends BaseTest {
         log.info("LOG-004 passed");
     }
 
+    @Test(
+            priority = 4,
+            description = "Verify Android system Back returns from Login to Welcome"
+    )
+    public void verifyLoginSystemBackNavigation() {
+        loginPage.pressSystemBack();
+
+        WelcomePage welcomePage = new WelcomePage(driver);
+        Assert.assertTrue(
+                welcomePage.isWelcomePageDisplayed(),
+                "Welcome screen was not restored after pressing Android system Back"
+        );
+    }
+
     // ==================== LOG-005 ====================
 
     @Test(
