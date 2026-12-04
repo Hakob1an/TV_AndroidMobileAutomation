@@ -1,4 +1,3 @@
-
 package am.teamtv.pages;
 
 import io.appium.java_client.AppiumBy;
@@ -16,13 +15,6 @@ public class RegistrationPage extends BasePage {
 
     public boolean isRegistrationPageDisplayed() {
         return wait.until(d -> isVisibleNow());
-    }
-
-    private final By backButton =
-            AppiumBy.id("tv.mediastage.beetv:id/navigationIcon");
-
-    public void tapBack() {
-        tap(backButton);
     }
 
     public boolean isVisibleNow() {

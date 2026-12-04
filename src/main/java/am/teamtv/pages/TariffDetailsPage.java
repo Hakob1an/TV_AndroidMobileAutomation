@@ -1,4 +1,3 @@
-
 package am.teamtv.pages;
 
 import am.teamtv.pages.components.GuestSubscriptionPopup;
@@ -23,8 +22,6 @@ public class TariffDetailsPage extends BasePage {
     private final By subscribeButton =
             AppiumBy.id("tv.mediastage.beetv:id/buyPackageTV");
 
-    private final By backButton =
-            AppiumBy.id("tv.mediastage.beetv:id/navigationIcon");
 
     public TariffDetailsPage(AndroidDriver driver) {
         super(driver);
@@ -43,10 +40,6 @@ public class TariffDetailsPage extends BasePage {
     public GuestSubscriptionPopup subscribeAsGuest() {
         tap(subscribeButton);
         return new GuestSubscriptionPopup(driver);
-    }
-
-    public void tapBack() {
-        tap(backButton);
     }
 
     public void pressSystemBack() {

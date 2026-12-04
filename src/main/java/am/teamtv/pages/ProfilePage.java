@@ -18,8 +18,6 @@ public class ProfilePage extends BasePage {
 
     private static final String APP_ID = "tv.mediastage.beetv:id/";
 
-    // ==================== Languages ====================
-
     public enum Language {
         ARMENIAN("armLayout", "lang1Title"),
         RUSSIAN("rusLayout", "lang2Title"),

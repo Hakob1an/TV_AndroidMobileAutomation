@@ -1,11 +1,9 @@
-
 package am.teamtv.tests.auth;
 
 import am.teamtv.base.BaseTest;
 import am.teamtv.config.TestConfig;
 import am.teamtv.driver.DriverManager;
 
-import am.teamtv.pages.AuthenticationNavigator;
 import am.teamtv.pages.LoginPage;
 import am.teamtv.pages.WelcomePage;
 import am.teamtv.pages.ChannelsPage;
@@ -34,10 +32,8 @@ public class LoginTest extends BaseTest {
             LoggerFactory.getLogger(LoginTest.class);
 
     private AndroidDriver driver;
-    private AuthenticationNavigator authNavigator;
     private LoginPage loginPage;
 
-    // ==================== Setup ====================
 
     @BeforeMethod(alwaysRun = true)
     public void prepareLoginTest() {
@@ -51,13 +47,9 @@ public class LoginTest extends BaseTest {
                 "Appium driver is not initialized"
         );
 
+        WelcomePage welcomePage = new WelcomePage(driver);
         driver.activateApp(APP_PACKAGE);
-
-        authNavigator = new AuthenticationNavigator(driver);
-
-        // Navigates to Login if the app is on
-        // Welcome or already on the Login screen.
-        loginPage = authNavigator.openLogin();
+        loginPage = welcomePage.openLogin();
 
         Assert.assertTrue(
                 loginPage.isLoginPageDisplayed(),
@@ -68,8 +60,6 @@ public class LoginTest extends BaseTest {
 
         log.info("Login test setup completed");
     }
-
-    // ==================== LOG-001 ====================
 
     @Test(
             priority = 1,
@@ -207,7 +197,7 @@ public class LoginTest extends BaseTest {
             description = "Verify Android system Back returns from Login to Welcome"
     )
     public void verifyLoginSystemBackNavigation() {
-        loginPage.pressSystemBack();
+        loginPage.tapSystemBackButton();
 
         WelcomePage welcomePage = new WelcomePage(driver);
         Assert.assertTrue(
@@ -290,12 +280,10 @@ public class LoginTest extends BaseTest {
             return;
         }
 
-        // If the user is authenticated, attempt UI logout.
         ProfilePage profilePage = new ProfilePage(driver);
 
         if (profilePage.isProfileDisplayed()) {
-
-            authNavigator.logoutFromProfile();
+            profilePage.logout();
 
             WebDriverWait logoutWait = new WebDriverWait(
                     driver,

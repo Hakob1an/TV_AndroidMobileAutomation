@@ -1,4 +1,3 @@
-
 package am.teamtv.pages;
 
 import io.appium.java_client.AppiumBy;
@@ -12,6 +11,8 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class ShopPage extends BasePage {
@@ -48,7 +49,6 @@ public class ShopPage extends BasePage {
             AppiumBy.id("tv.mediastage.beetv:id/shop_packages_RV");
 
 
-
     public ShopPage(AndroidDriver driver) {
         super(driver);
     }
@@ -59,8 +59,6 @@ public class ShopPage extends BasePage {
     }
 
     public void openTariffs() {
-
-        // Tariffs may already be selected
         WebElement tab = waitForVisible(tariffsTab);
 
         if (!tab.isSelected()) {
@@ -71,13 +69,11 @@ public class ShopPage extends BasePage {
     }
 
     public boolean isTariffsDisplayed() {
-
         return isDisplayed(tariffList)
                 && waitForVisible(tariffsTab).isSelected();
     }
 
     public int getVisibleTariffCount() {
-
         wait.until(
                 ExpectedConditions.numberOfElementsToBeMoreThan(
                         tariffCards, 0
@@ -89,7 +85,6 @@ public class ShopPage extends BasePage {
 
 
     public TariffDetailsPage openFirstAvailableTariff() {
-
         wait.until(
                 ExpectedConditions.numberOfElementsToBeMoreThan(
                         tariffCards, 0
@@ -115,7 +110,6 @@ public class ShopPage extends BasePage {
     }
 
     public void openChannels() {
-
         WebElement tab = waitForVisible(channelsTab);
 
         if (!tab.isSelected()) {
@@ -141,9 +135,7 @@ public class ShopPage extends BasePage {
         return driver.findElements(channelLogos).size();
     }
 
-    public String openFirstAvailableChannel() {
-        // RecyclerView refreshes can replace logos between lookup and click.
-        // Re-query both lists on each poll; retry at most three stale snapshots.
+    public String openRandomAvailableChannel() {
         int[] staleRetries = {0};
         return new WebDriverWait(driver, Duration.ofSeconds(20))
                 .withMessage("No available channel could be opened in Shop")
@@ -151,11 +143,19 @@ public class ShopPage extends BasePage {
             try {
                 List<WebElement> logos = d.findElements(channelLogos);
                 List<WebElement> names = d.findElements(channelNames);
+                List<Integer> indexes = new ArrayList<>();
                 for (int i = 0; i < logos.size(); i++) {
+                    indexes.add(i);
+                }
+                Collections.shuffle(indexes);
+
+                for (int i : indexes) {
                     WebElement logo = logos.get(i);
+
                     if (logo.isDisplayed() && logo.isEnabled()) {
                         String name = i < names.size()
                                 ? names.get(i).getText() : "Unknown channel";
+
                         logo.click();
                         return name;
                     }
@@ -189,7 +189,6 @@ public class ShopPage extends BasePage {
             return false;
         }
     }
-
 
     public void openPackages() {
         WebElement tab = waitForVisible(packagesTab);

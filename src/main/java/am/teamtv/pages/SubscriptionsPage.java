@@ -1,4 +1,3 @@
-
 package am.teamtv.pages;
 
 import io.appium.java_client.AppiumBy;
