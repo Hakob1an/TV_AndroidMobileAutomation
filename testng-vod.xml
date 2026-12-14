@@ -1,0 +1,63 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<!--
+  VOD tab only (VOD-001 ... VOD-029).
+  Accounts: the tests sign in themselves (logout/login when the app is on another account).
+  - VodTest ... VodProgressTest: free-VOD account (config/secrets.json, testUsers.freeVod).
+  - VodPurchaseTest: main test account; opens the Payment sheet but never taps Pay.
+  It runs last, so the account switches only once.
+-->
+<suite name="TeamTV VOD" configfailurepolicy="continue">
+    <test name="VOD main page">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodTest"/>
+        </classes>
+    </test>
+    <test name="VOD browse, filter and search">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodBrowseTest"/>
+        </classes>
+    </test>
+    <test name="VOD details">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodDetailsTest"/>
+        </classes>
+    </test>
+    <test name="VOD navigation: scrolling and random picks">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodNavigationTest"/>
+        </classes>
+    </test>
+    <test name="VOD series: seasons and episodes">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodSeriesTest"/>
+        </classes>
+    </test>
+    <!-- One player per section: all checks run on one open title. Each section is its own <test>,
+         because TestNG orders by priority across all classes of one <test> (it would mix the sections). -->
+    <test name="VOD player - Movies">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodPlayerMoviesTest"/>
+        </classes>
+    </test>
+    <test name="VOD player - Cartoons">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodPlayerCartoonsTest"/>
+        </classes>
+    </test>
+    <test name="VOD player - TV Series">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodPlayerSeriesTest"/>
+        </classes>
+    </test>
+    <test name="VOD watch progress">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodProgressTest"/>
+        </classes>
+    </test>
+    <test name="VOD purchase (main account)">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodPurchaseTest"/>
+        </classes>
+    </test>
+</suite>

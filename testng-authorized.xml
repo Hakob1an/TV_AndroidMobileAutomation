@@ -1,0 +1,65 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+
+<!-- Requires an account already signed in without a TeamTV Basic subscription. -->
+<suite name="TeamTV Authorized Android Automation" parallel="false">
+    <test name="Authorized Channels Checks">
+        <classes>
+            <class name="am.teamtv.tests.channels.ChannelSearchTest"/>
+            <class name="am.teamtv.tests.channels.ChannelFavoritesTest"/>
+            <class name="am.teamtv.tests.channels.ChannelPlayerTest"/>
+            <class name="am.teamtv.tests.channels.ChannelEpgTest"/>
+            <class name="am.teamtv.tests.channels.ChannelRestrictionTest"/>
+        </classes>
+    </test>
+    <!-- One <test> per VOD class: TestNG orders by priority across all classes of one <test>. -->
+    <test name="Authorized VOD Checks - VodTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodTest"/>
+        </classes>
+    </test>
+    <test name="Authorized VOD Checks - VodBrowseTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodBrowseTest"/>
+        </classes>
+    </test>
+    <test name="Authorized VOD Checks - VodDetailsTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodDetailsTest"/>
+        </classes>
+    </test>
+    <test name="Authorized VOD Checks - VodNavigationTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodNavigationTest"/>
+        </classes>
+    </test>
+    <test name="Authorized VOD Checks - VodSeriesTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodSeriesTest"/>
+        </classes>
+    </test>
+    <test name="Authorized VOD Checks - VodPlayerMoviesTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodPlayerMoviesTest"/>
+        </classes>
+    </test>
+    <test name="Authorized VOD Checks - VodPlayerCartoonsTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodPlayerCartoonsTest"/>
+        </classes>
+    </test>
+    <test name="Authorized VOD Checks - VodPlayerSeriesTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodPlayerSeriesTest"/>
+        </classes>
+    </test>
+    <test name="Authorized VOD Checks - VodProgressTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodProgressTest"/>
+        </classes>
+    </test>
+    <test name="Authorized VOD Checks - VodPurchaseTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodPurchaseTest"/>
+        </classes>
+    </test>
+</suite>

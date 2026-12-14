@@ -135,30 +135,29 @@ public class ShopPage extends BasePage {
         return driver.findElements(channelLogos).size();
     }
 
+    /**
+     * Taps a random channel fully shown in the Channels tab and returns its name. Picks whole list items (logo and
+     * name in the same item), so the name always belongs to the tapped channel: a half-shown row at the bottom can
+     * show logos without names, so logos and names can't be paired by position.
+     */
     public String openRandomAvailableChannel() {
+        By items = AppiumBy.xpath("//*[@resource-id='tv.mediastage.beetv:id/shop_channels_RV']/*"
+                + "[.//*[@resource-id='tv.mediastage.beetv:id/shopChannelTitleTV' and string-length(normalize-space(@text))>0]]");
         int[] staleRetries = {0};
         return new WebDriverWait(driver, Duration.ofSeconds(20))
                 .withMessage("No available channel could be opened in Shop")
                 .until(d -> {
             try {
-                List<WebElement> logos = d.findElements(channelLogos);
-                List<WebElement> names = d.findElements(channelNames);
-                List<Integer> indexes = new ArrayList<>();
-                for (int i = 0; i < logos.size(); i++) {
-                    indexes.add(i);
-                }
-                Collections.shuffle(indexes);
-
-                for (int i : indexes) {
-                    WebElement logo = logos.get(i);
-
-                    if (logo.isDisplayed() && logo.isEnabled()) {
-                        String name = i < names.size()
-                                ? names.get(i).getText() : "Unknown channel";
-
-                        logo.click();
-                        return name;
+                List<WebElement> found = new ArrayList<>(d.findElements(items));
+                Collections.shuffle(found);
+                for (WebElement item : found) {
+                    if (!item.isDisplayed() || !item.isEnabled()) {
+                        continue;
                     }
+                    String name = item.findElement(channelNames).getText().trim();
+                    WebElement logo = item.findElements(channelLogos).stream().findFirst().orElse(item);
+                    logo.click();
+                    return name;
                 }
                 return null;
             } catch (StaleElementReferenceException e) {
@@ -229,4 +228,139 @@ public class ShopPage extends BasePage {
         return isVisibleNow(tariffsTab) && isVisibleNow(channelsTab);
     }
 
+    //==================== SIGNED-IN SHOP (Shop tests) ====================
+
+    private static final String ID = "tv.mediastage.beetv:id/";
+
+    private final By devicesTab = AppiumBy.accessibilityId("Devices");
+    private final By devicesList = AppiumBy.id(ID + "devices_RV");
+    private final By devicesEmptyMessage = AppiumBy.id(ID + "emptyMyListTextView");
+    private final By deviceTexts = AppiumBy.xpath("//*[@resource-id='" + ID + "devices_RV']//android.widget.TextView");
+    private final By tabsContainer = AppiumBy.id(ID + "tabContainer");
+
+    /** Tab names in the order shown (content descriptions of the tab strip's tabs). */
+    public List<String> tabNames() {
+        waitForVisible(tabsContainer);
+        List<String> names = new ArrayList<>();
+        for (WebElement t : driver.findElements(AppiumBy.xpath(
+                "//*[@resource-id='" + ID + "tabContainer']//*[@content-desc!='']"))) {
+            String d = t.getAttribute("content-desc");
+            if (d != null && !d.isBlank() && !names.contains(d.trim())) {
+                names.add(d.trim());
+            }
+        }
+        return names;
+    }
+
+    public boolean isTabSelected(String name) {
+        return waitForVisible(AppiumBy.accessibilityId(name)).isSelected();
+    }
+
+    public boolean hasTab(String name) {
+        return !driver.findElements(AppiumBy.accessibilityId(name)).isEmpty();
+    }
+
+    /** Every channel name in the Channels tab, top to bottom. */
+    public List<String> allChannelNames() {
+        openChannels();
+        return collectTexts(channelList, channelNames);
+    }
+
+    /** Every package name in the Packages tab, top to bottom. */
+    public List<String> allPackageNames() {
+        openPackages();
+        return collectTexts(packagesList, tariffNames);
+    }
+
+    /** Scrolls the Channels tab to the channel and taps its logo; returns the Buy sheet. */
+    public am.teamtv.pages.components.PurchaseSheet openChannel(String name) {
+        openChannels();
+        By item = AppiumBy.xpath("//*[@resource-id='" + ID + "shop_channels_RV']/*[.//*[@resource-id='" + ID
+                + "shopChannelTitleTV' and normalize-space(@text)=" + xpathLiteral(name) + "]]");
+        scrollUntilVisible(channelList, item, name);
+        tap(item);
+        return new am.teamtv.pages.components.PurchaseSheet(driver).waitUntilShown();
+    }
+
+    /** Scrolls the Packages tab to the package and opens its details. */
+    public PackageDetailsPage openPackage(String name) {
+        openPackages();
+        By card = AppiumBy.xpath("//*[@resource-id='" + ID + "packageLayout'][.//*[@resource-id='" + ID
+                + "packageTitleTV' and normalize-space(@text)=" + xpathLiteral(name) + "]]");
+        scrollUntilVisible(packagesList, card, name);
+        tap(card);
+        PackageDetailsPage details = new PackageDetailsPage(driver);
+        details.waitUntilShown();
+        return details;
+    }
+
+    public void openDevices() {
+        WebElement tab = waitForVisible(devicesTab);
+        if (!tab.isSelected()) {
+            tab.click();
+        }
+        waitForVisible(devicesList);
+    }
+
+    /** Devices tab's empty message, or "" when it lists devices. */
+    public String devicesEmptyMessage() {
+        openDevices();
+        // the tab loads its list after opening: wait for the empty message or a device
+        for (int i = 0; i < 20; i++) {
+            if (isVisibleNow(devicesEmptyMessage)) {
+                return getText(devicesEmptyMessage).trim();
+            }
+            if (!driver.findElements(deviceTexts).isEmpty()) {
+                return "";
+            }
+            pauseMs(500);
+        }
+        return "";
+    }
+
+    /** Opens a device from the Devices tab; its details use the package details layout ("Subscribe", price line). */
+    public PackageDetailsPage openDevice(String name) {
+        openDevices();
+        By item = AppiumBy.xpath("//*[@resource-id='" + ID + "devices_RV']//*[normalize-space(@text)=" + xpathLiteral(name) + "]");
+        scrollUntilVisible(devicesList, item, name);
+        tap(item);
+        PackageDetailsPage details = new PackageDetailsPage(driver);
+        details.waitUntilShown();
+        return details;
+    }
+
+    /** Every text inside the Devices list (names, prices, ...), top to bottom. */
+    public List<String> deviceTexts() {
+        openDevices();
+        return collectTexts(devicesList, deviceTexts);
+    }
+
+    private void scrollUntilVisible(By list, By item, String what) {
+        if (isVisibleNow(item)) {
+            return;
+        }
+        scrollListToTop(list);
+        int quiet = 0;
+        for (int i = 0; i < 60 && quiet < 3; i++) {
+            if (isVisibleNow(item)) {
+                return;
+            }
+            if (scrollList(list, "down", 0.5)) {
+                quiet = 0;
+            } else {
+                quiet++;
+                pauseMs(1_500);
+            }
+        }
+        if (!isVisibleNow(item)) {
+            throw new org.openqa.selenium.NoSuchElementException("'" + what + "' not found while scrolling the Shop list");
+        }
+    }
+
+    static String xpathLiteral(String s) {
+        if (!s.contains("'")) {
+            return "'" + s + "'";
+        }
+        return "concat('" + s.replace("'", "',\"'\",'") + "')";
+    }
 }

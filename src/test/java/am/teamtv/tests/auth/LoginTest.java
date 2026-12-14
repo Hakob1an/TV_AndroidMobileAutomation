@@ -24,7 +24,6 @@ import java.time.Duration;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 public class LoginTest extends BaseTest {
-
     private static final String APP_PACKAGE =
             "tv.mediastage.beetv";
 
@@ -102,7 +101,6 @@ public class LoginTest extends BaseTest {
         log.info("LOG-001 passed");
     }
 
-    // ==================== LOG-002 ====================
 
     @Test(
             priority = 2,
@@ -136,7 +134,6 @@ public class LoginTest extends BaseTest {
         log.info("LOG-002 passed");
     }
 
-    // ==================== LOG-003 ====================
 
     @Test(
             priority = 3,
@@ -169,8 +166,6 @@ public class LoginTest extends BaseTest {
 
         log.info("LOG-003 passed");
     }
-
-    // ==================== LOG-004 ====================
 
     @Test(
             priority = 4,
@@ -206,8 +201,6 @@ public class LoginTest extends BaseTest {
         );
     }
 
-    // ==================== LOG-005 ====================
-
     @Test(
             priority = 5,
             description = "LOG-005: Successful username login"
@@ -223,8 +216,6 @@ public class LoginTest extends BaseTest {
                 "Username mode was not selected"
         );
 
-        // Login through the Android application.
-        // No separate RestAssured request.
         loginPage.login(
                 TestConfig.testUsername(),
                 TestConfig.testPassword()
@@ -259,7 +250,6 @@ public class LoginTest extends BaseTest {
         log.info("LOG-005 passed: Successful login verified");
     }
 
-    // ==================== Cleanup ====================
 
     @AfterMethod(alwaysRun = true)
     public void cleanupLoginTest() {
@@ -270,7 +260,6 @@ public class LoginTest extends BaseTest {
             return;
         }
 
-        // If Login is still displayed, return to Welcome.
         if (loginPage != null && loginPage.isVisibleNow()) {
 
             loginPage.returnFromLogin();
@@ -293,7 +282,7 @@ public class LoginTest extends BaseTest {
             WelcomePage welcomePage = new WelcomePage(driver);
 
             logoutWait.until(
-                    d -> welcomePage.isWelcomePageDisplayed()
+                    d -> welcomePage.isWelcomePageVisibleNow()
             );
 
             log.info("Logout completed and Welcome displayed");

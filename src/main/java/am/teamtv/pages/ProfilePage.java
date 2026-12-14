@@ -114,6 +114,9 @@ public class ProfilePage extends BasePage {
 
     // Profile tabs
 
+    private final By profileSettingsTab =
+            AppiumBy.accessibilityId("Profile");
+
     private final By notificationsTab =
             AppiumBy.accessibilityId("Notifications");
 
@@ -129,11 +132,21 @@ public class ProfilePage extends BasePage {
 
         // The container also exists on nested Profile screens (e.g. Change Country).
         // Only skip navigation when the actual settings page is visible.
-        if (isDisplayed(profileContainer) && isDisplayed(languageSetting)) {
+        if (isVisibleNow(profileContainer) && isVisibleNow(languageSetting)) {
             return;
         }
 
-        tap(profileTab);
+        if (!isVisibleNow(profileContainer)) {
+            tap(profileTab);
+        }
+
+        // Wait for either settings or the selected Notifications tab to load.
+        wait.until(d -> isVisibleNow(languageSetting)
+                || (isVisibleNow(notificationsTab) && isNotificationsTabSelected()));
+
+        if (isVisibleNow(notificationsTab) && isNotificationsTabSelected()) {
+            tap(profileSettingsTab);
+        }
 
         wait.until(
                 ExpectedConditions.visibilityOfElementLocated(
@@ -450,10 +463,14 @@ public class ProfilePage extends BasePage {
 
     public void clearCountrySearch() {
         wait.until(ExpectedConditions.elementToBeClickable(countrySearch)).clear();
+        if (driver.isKeyboardShown()) {
+            driver.hideKeyboard();
+        }
         // Do not assume the old selected row is visible immediately.
         WebDriverWait clearWait = new WebDriverWait(driver, Duration.ofSeconds(15));
         clearWait.ignoring(StaleElementReferenceException.class);
-        clearWait.until(d -> d.findElements(countryTitles).size() > 1);
+        clearWait.until(d -> d.findElement(countrySearch).getText().isBlank()
+                && d.findElement(countryList).findElements(countryTitles).size() > 1);
     }
 
     private String xpathLiteral(String text) {
@@ -477,6 +494,21 @@ public class ProfilePage extends BasePage {
     }
 
     // ==================== Guest Authentication ====================
+
+    public RegistrationPage openGuestSignUp() {
+        tap(signUpButton);
+        return new RegistrationPage(driver);
+    }
+
+    public LoginPage openGuestLogin() {
+        // A hidden copy of btnLogIn may belong to another screen in the hierarchy.
+        wait.until(ExpectedConditions.refreshed(d ->
+                d.findElements(loginButton).stream()
+                        .filter(button -> button.isDisplayed() && button.isEnabled())
+                        .findFirst().orElse(null)
+        )).click();
+        return new LoginPage(driver);
+    }
 
     public boolean isGuestLoginDisplayed() {
         return isDisplayed(loginContainer)
@@ -544,9 +576,39 @@ public class ProfilePage extends BasePage {
         ).click();
     }
 
+    private final By logoutDialogMessage =
+            AppiumBy.id("tv.mediastage.beetv:id/msg_textview");
+
+    private final By dialogOkButton =
+            AppiumBy.id("tv.mediastage.beetv:id/actionButton1");
+
+    private final By dialogCancelButton =
+            AppiumBy.id("tv.mediastage.beetv:id/actionButton2");
+
+    public boolean isLogoutConfirmationDisplayed() {
+        return isDisplayed(logoutDialogMessage)
+                && getText(logoutDialogMessage).trim().equals("Are you sure you want to logout?");
+    }
+
+    /** Taps OK in the "Are you sure you want to logout?" dialog. */
+    public void confirmLogout() {
+        waitForVisible(logoutDialogMessage);
+        tap(dialogOkButton);
+        waitUntilHidden(logoutDialogMessage);
+    }
+
+    /** Taps Cancel in the logout dialog; the user stays signed in. */
+    public void cancelLogout() {
+        waitForVisible(logoutDialogMessage);
+        tap(dialogCancelButton);
+        waitUntilHidden(logoutDialogMessage);
+    }
+
+    /** Opens Profile, taps Logout and confirms with OK. */
     public void logout() {
         openProfile();
         tapLogout();
+        confirmLogout();
     }
 
     public void scrollToLogoutButton() {

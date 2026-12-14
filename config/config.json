@@ -1,7 +1,9 @@
 {
   "api": {
     "baseUrl": "https://ttv-dev.teamcloud.am",
-    "timeoutSeconds": 30
+    "timeoutSeconds": 30,
+    "liveBaseUrl": "https://ttv2.teamcloud.am",
+    "preliveBaseUrl": "https://ttv-prelive.teamcloud.am"
   },
   "databases": {
     "subscription_management": {

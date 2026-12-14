@@ -51,7 +51,7 @@ public abstract class BaseGuestTest extends BaseTest {
         );
 
         wait.until(d ->
-                welcomePage.isWelcomePageDisplayed()
+                welcomePage.isWelcomePageVisibleNow()
                         ||
                         !d.findElements(
                                 AppiumBy.id(
@@ -60,7 +60,7 @@ public abstract class BaseGuestTest extends BaseTest {
                         ).isEmpty()
         );
 
-        if (!welcomePage.isWelcomePageDisplayed()) {
+        if (!welcomePage.isWelcomePageVisibleNow()) {
             log.info("Main application screen detected");
 
             profilePage.openProfile();
@@ -79,16 +79,17 @@ public abstract class BaseGuestTest extends BaseTest {
                 log.info("Authenticated session detected");
 
                 profilePage.tapLogout();
+                profilePage.confirmLogout();
 
                 wait.until(d ->
-                        welcomePage.isWelcomePageDisplayed()
+                        welcomePage.isWelcomePageVisibleNow()
                 );
 
                 log.info("Logout completed");
             }
         }
 
-        if (welcomePage.isWelcomePageDisplayed()) {
+        if (welcomePage.isWelcomePageVisibleNow()) {
             log.info("Welcome screen detected");
 
             welcomePage.selectEnglishLanguage();
@@ -185,6 +186,49 @@ public abstract class BaseGuestTest extends BaseTest {
                 "No playable channel among " + limit
                         + " loaded rows. Attempts: " + String.join("; ", attempts)
         );
+    }
+
+    protected ChannelDetailsPage openChannelWithSeekControls(int maxAttempts) {
+        if (maxAttempts < 1) {
+            throw new IllegalArgumentException("maxAttempts must be positive");
+        }
+
+        ChannelsPage channels = guestPage.openChannels();
+        channels.openAllChannels();
+        channels.waitForChannelsToLoad();
+
+        int limit = Math.min(maxAttempts, channels.getVisibleChannelCount());
+        List<String> attempts = new java.util.ArrayList<>();
+
+        for (int index = 0; index < limit; index++) {
+            Assert.assertTrue(channels.getVisibleChannelCount() > index,
+                    "Channel list changed while selecting the next candidate");
+            ChannelDetailsPage details = channels.openChannel(index);
+            boolean selected = false;
+            Throwable failure = null;
+            try {
+                Assert.assertTrue(details.isChannelDetailsDisplayed(),
+                        "Channel Details did not open for row " + index);
+                String name = details.getChannelName();
+                log.info("Checking seek controls for channel {} of {}: {}", index + 1, limit, name);
+
+                if (details.player().waitForSeekControls(Duration.ofSeconds(15))) {
+                    selected = true;
+                    return details;
+                }
+                attempts.add(name + ": seekbar unavailable");
+                log.info("Seekbar unavailable on {}; trying the next channel", name);
+            } catch (RuntimeException | AssertionError e) {
+                failure = e;
+                throw e;
+            } finally {
+                if (!selected) {
+                    returnToAllChannels(channels, details, failure);
+                }
+            }
+        }
+        throw new AssertionError("No channel with seek controls among " + limit
+                + " loaded rows. Attempts: " + String.join("; ", attempts));
     }
 
     protected ChannelDetailsPage openChannelWithQualityInfo(int maxAttempts) {

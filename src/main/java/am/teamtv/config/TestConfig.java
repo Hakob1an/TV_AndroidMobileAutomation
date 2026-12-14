@@ -61,9 +61,19 @@ public final class TestConfig {
         return node.asText();
     }
 
+    /** True with -Denv=live: the live server (api.liveBaseUrl) and the live account (secrets testUsers.live). */
+    public static boolean isLive() {
+        return "live".equalsIgnoreCase(System.getProperty("env", ""));
+    }
+
+    /** True with -Denv=prelive: the prelive server (api.preliveBaseUrl) and its account (secrets testUsers.shop). */
+    public static boolean isPrelive() {
+        return "prelive".equalsIgnoreCase(System.getProperty("env", ""));
+    }
+
     public static String apiBaseUrl() {
         JsonNode api = requiredNode(CONFIG, "api");
-        return requiredText(api, "baseUrl");
+        return requiredText(api, isLive() ? "liveBaseUrl" : isPrelive() ? "preliveBaseUrl" : "baseUrl");
     }
 
     public static int apiTimeoutSeconds() {
@@ -201,18 +211,68 @@ public final class TestConfig {
         return node.asInt();
     }
 
-    public static String testUsername() {
-        JsonNode testUsers = requiredNode(SECRETS, "testUsers");
-        JsonNode user = requiredNode(testUsers, "usernameLogin");
+    /*
+     * Accounts are entries under secrets.json testUsers, chosen by key:
+     *  - default account: every non-VOD test (-Daccount.default=..., now usernameLogin); VOD tests use freeVod
+ *    (BaseVodTest), except the VOD purchase cases;
+     *  - purchase account: the purchase cases, where items must not be included (-Daccount.purchase=..., now usernameLogin).
+     */
 
-        return requiredText(user, "username");
+    /** secrets.json testUsers key of the account most tests run as. */
+    public static String defaultAccountKey() {
+        if (isLive()) {
+            return "live";
+        }
+        if (isPrelive()) {
+            return System.getProperty("account.default", "shop");
+        }
+        return System.getProperty("account.default", "usernameLogin");
+    }
+
+    /** secrets.json testUsers key of the account the purchase cases run as. */
+    public static String purchaseAccountKey() {
+        if (isLive()) {
+            return "live";
+        }
+        if (isPrelive()) {
+            return System.getProperty("account.purchase", "shop");
+        }
+        return System.getProperty("account.purchase", "usernameLogin");
+    }
+
+    public static String accountUsername(String key) {
+        return requiredText(requiredNode(requiredNode(SECRETS, "testUsers"), key), "username");
+    }
+
+    public static String accountPassword(String key) {
+        return requiredText(requiredNode(requiredNode(SECRETS, "testUsers"), key), "password");
+    }
+
+    /** Username of the default account (see defaultAccountKey()). */
+    public static String testUsername() {
+        return accountUsername(defaultAccountKey());
     }
 
     public static String testPassword() {
-        JsonNode testUsers = requiredNode(SECRETS, "testUsers");
-        JsonNode user = requiredNode(testUsers, "usernameLogin");
+        return accountPassword(defaultAccountKey());
+    }
 
-        return requiredText(user, "password");
+    /** Username of the account for purchase cases (see purchaseAccountKey()). */
+    public static String purchaseUsername() {
+        return accountUsername(purchaseAccountKey());
+    }
+
+    public static String purchasePassword() {
+        return accountPassword(purchaseAccountKey());
+    }
+
+    /** Account with free VOD (everything included), used by the VOD tests: secrets.json testUsers.freeVod. */
+    public static String vodUsername() {
+        return accountUsername(isLive() ? "live" : isPrelive() ? "shop" : "freeVod");
+    }
+
+    public static String vodPassword() {
+        return accountPassword(isLive() ? "live" : isPrelive() ? "shop" : "freeVod");
     }
 
 

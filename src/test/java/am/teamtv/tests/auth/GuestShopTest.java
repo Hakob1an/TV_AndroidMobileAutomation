@@ -216,7 +216,7 @@ public class GuestShopTest extends BaseGuestTest {
             );
 
             String selectedChannel =
-                    shopPage.openFirstAvailableChannel();
+                    shopPage.openRandomAvailableChannel();
 
             ChannelPurchasePopup purchasePopup =
                     new ChannelPurchasePopup(DriverManager.getDriver());
@@ -313,7 +313,7 @@ public class GuestShopTest extends BaseGuestTest {
             );
 
             String selectedChannel =
-                    shopPage.openFirstAvailableChannel();
+                    shopPage.openRandomAvailableChannel();
 
             ChannelPurchasePopup purchasePopup =
                     new ChannelPurchasePopup(driver);

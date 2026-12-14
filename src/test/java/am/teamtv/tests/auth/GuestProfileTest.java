@@ -14,12 +14,85 @@ import java.util.List;
 
 public class GuestProfileTest extends BaseGuestTest {
 
+    @Test(priority = 5, description = "Verify Guest can open Sign Up from Profile")
+    public void verifyGuestSignUpFromProfile() {
+        log.info("Verifying Guest Profile -> Sign Up navigation");
+        ProfilePage profile = new ProfilePage(DriverManager.getDriver());
+        profile.openProfile();
+        RegistrationPage registration = null;
+        Throwable failure = null;
+        try {
+            Assert.assertTrue(profile.isSignUpDisplayed(), "Sign Up is missing from Guest Profile");
+            registration = profile.openGuestSignUp();
+            Assert.assertTrue(registration.isRegistrationPageDisplayed(),
+                    "Registration screen did not open from Profile");
+            log.info("Registration opened from Guest Profile");
+        } catch (RuntimeException | AssertionError e) {
+            failure = e;
+            throw e;
+        } finally {
+            try {
+                if (registration != null && registration.isVisibleNow()) {
+                    registration.tapBack();
+                    registration.waitUntilClosed();
+                }
+                profile.openProfile();
+                Assert.assertTrue(profile.areGuestAuthenticationOptionsDisplayed(),
+                        "Guest Profile was not restored after Sign Up navigation");
+            } catch (RuntimeException | AssertionError cleanupFailure) {
+                if (failure != null) {
+                    failure.addSuppressed(cleanupFailure);
+                } else {
+                    throw cleanupFailure;
+                }
+            }
+        }
+    }
+
+    @Test(priority = 6, description = "Verify Guest can open Login from Profile")
+    public void verifyGuestLoginFromProfile() {
+        log.info("Verifying Guest Profile -> Login navigation");
+        ProfilePage profile = new ProfilePage(DriverManager.getDriver());
+        profile.openProfile();
+        LoginPage login = null;
+        Throwable failure = null;
+        try {
+            Assert.assertTrue(profile.isGuestLoginDisplayed(), "Login is missing from Guest Profile");
+            login = profile.openGuestLogin();
+            Assert.assertTrue(login.isLoginPageDisplayed(), "Login screen did not open from Profile");
+            log.info("Login opened from Guest Profile");
+        } catch (RuntimeException | AssertionError e) {
+            failure = e;
+            try {
+                log.error("Screen after Profile Login: {}",
+                        new LoginPage(DriverManager.getDriver()).describeCurrentScreen());
+            } catch (RuntimeException diagnosticFailure) {
+                e.addSuppressed(diagnosticFailure);
+            }
+            throw e;
+        } finally {
+            try {
+                if (login != null && login.isVisibleNow()) {
+                    login.returnFromLogin();
+                }
+                profile.openProfile();
+                Assert.assertTrue(profile.areGuestAuthenticationOptionsDisplayed(),
+                        "Guest Profile was not restored after Login navigation");
+            } catch (RuntimeException | AssertionError cleanupFailure) {
+                if (failure != null) {
+                    failure.addSuppressed(cleanupFailure);
+                } else {
+                    throw cleanupFailure;
+                }
+            }
+        }
+    }
+
     @Test(
             priority = 1,
             description = "GUEST-021: Verify Guest Profile UI"
     )
     public void verifyGuestProfileUI() {
-
         log.info("========== GUEST-021: Guest Profile UI ==========");
 
         ProfilePage profile =
@@ -27,7 +100,6 @@ public class GuestProfileTest extends BaseGuestTest {
 
         profile.openProfile();
 
-        // Profile screen
         boolean profileDisplayed = profile.isProfileDisplayed();
 
         log.info("Profile screen displayed: {}", profileDisplayed);
@@ -37,7 +109,6 @@ public class GuestProfileTest extends BaseGuestTest {
                 "Profile screen was not displayed"
         );
 
-        // Personal information
         String tariffPlan = profile.getTariffPlan();
         String appVersion = profile.getAppVersion();
 
@@ -55,7 +126,6 @@ public class GuestProfileTest extends BaseGuestTest {
                 "App version should not be empty"
         );
 
-        // Guest settings
         boolean languageDisplayed =
                 profile.isLanguageSettingDisplayed();
 
@@ -112,7 +182,6 @@ public class GuestProfileTest extends BaseGuestTest {
                 "One or more Guest settings are disabled"
         );
 
-        // Guest authentication options
         boolean signUpDisplayed =
                 profile.isSignUpDisplayed();
 
@@ -132,7 +201,6 @@ public class GuestProfileTest extends BaseGuestTest {
                 "Log In option is missing"
         );
 
-        // Guest restrictions
         boolean logoutAbsent =
                 profile.isLogoutAbsent();
 
@@ -205,7 +273,6 @@ public class GuestProfileTest extends BaseGuestTest {
                 "Language options are not displayed"
         );
 
-        // Verify all available languages dynamically.
         for (ProfilePage.Language language : ProfilePage.Language.values()) {
 
             String title = profile.getLanguageTitle(language);
@@ -227,22 +294,17 @@ public class GuestProfileTest extends BaseGuestTest {
             );
         }
 
-        // Save the current language so the test does not
-        // permanently modify application settings.
         ProfilePage.Language originalLanguage =
                 profile.getSelectedLanguage();
 
         log.info("Original language: {}", originalLanguage);
 
-        // Select a different language regardless of the
-        // application's initial language.
         ProfilePage.Language targetLanguage =
                 originalLanguage == ProfilePage.Language.RUSSIAN
                         ? ProfilePage.Language.ARMENIAN
                         : ProfilePage.Language.RUSSIAN;
 
         try {
-
             log.info("Switching language to: {}", targetLanguage);
 
             profile.selectLanguage(targetLanguage);
@@ -261,7 +323,6 @@ public class GuestProfileTest extends BaseGuestTest {
             log.info("Language selection verified successfully");
 
         } finally {
-
             log.info("Restoring original language: {}", originalLanguage);
 
             profile.selectLanguage(originalLanguage);
@@ -285,7 +346,6 @@ public class GuestProfileTest extends BaseGuestTest {
             description = "GUEST-024: Verify Guest Change Country screen and search"
     )
     public void verifyGuestCountrySettings() {
-
         log.info("========== GUEST-024: Change Country ==========");
 
         ProfilePage profile = new ProfilePage(
@@ -333,7 +393,6 @@ public class GuestProfileTest extends BaseGuestTest {
                     "Selected country is not in the visible country list"
             );
 
-            // Choose a different country from actual UI data.
             String searchTarget = countries.stream()
                     .filter(name -> !name.equals(selectedCountry))
                     .findFirst()
@@ -374,8 +433,9 @@ public class GuestProfileTest extends BaseGuestTest {
 
             profile.clearCountrySearch();
 
-            // After clearing the search, the original selection
-            // should still be present.
+            // Filtering makes the original row visible without selecting a country.
+            profile.searchCountry(selectedCountry);
+
             String countryAfterSearch =
                     profile.getSelectedCountry();
 
@@ -390,6 +450,8 @@ public class GuestProfileTest extends BaseGuestTest {
                     "Selected country changed without confirmation"
             );
 
+            profile.clearCountrySearch();
+
             boolean submitEnabled =
                     profile.isCountrySubmitEnabled();
 
@@ -401,8 +463,6 @@ public class GuestProfileTest extends BaseGuestTest {
             );
 
         } finally {
-
-            // No country is submitted or modified by this test.
             profile.returnToProfileFromCountry();
 
             log.info("Returned to Profile");

@@ -10,6 +10,11 @@ import org.testng.Assert;
 import org.testng.SkipException;
 import org.testng.annotations.Test;
 
+import java.time.LocalDate;
+import java.time.Duration;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -138,7 +143,6 @@ public class GuestChannelsTest extends BaseGuestTest {
                 channelName
         );
 
-        // Restore the initial Favorites state.
         channelsPage.openAllChannels();
         channelsPage.waitForChannelsToLoad();
 
@@ -160,7 +164,6 @@ public class GuestChannelsTest extends BaseGuestTest {
             description = "AUTH-015: Verify Guest can open channel details"
     )
     public void verifyGuestCanOpenChannel() {
-
         log.info("Verifying channel opening in Guest Mode");
 
         guestPage.openChannels();
@@ -169,9 +172,6 @@ public class GuestChannelsTest extends BaseGuestTest {
                 new ChannelsPage(DriverManager.getDriver());
 
         channelsPage.openAllChannels();
-
-        // TEMPORARY DEBUG: must run before waiting.
-        //channelsPage.debugChannelLocators();
 
         channelsPage.waitForChannelsToLoad();
 
@@ -186,12 +186,12 @@ public class GuestChannelsTest extends BaseGuestTest {
         );
 
         String selectedChannel =
-                channelsPage.getFirstChannelName();
+                channelsPage.getChannelName(0);
 
         log.info("Opening channel: {}", selectedChannel);
 
         ChannelDetailsPage detailsPage =
-                channelsPage.openFirstChannel();
+                channelsPage.openChannel(0);
 
         Assert.assertTrue(
                 detailsPage.isChannelDetailsDisplayed(),
@@ -235,7 +235,6 @@ public class GuestChannelsTest extends BaseGuestTest {
             description = "AUTH-016: Verify complete Guest EPG day navigation"
     )
     public void verifyGuestEpgDayNavigation() {
-
         log.info("Verifying complete EPG day navigation");
 
         ChannelDetailsPage detailsPage = openChannelForEpgCheck();
@@ -243,8 +242,7 @@ public class GuestChannelsTest extends BaseGuestTest {
         try {
             ChannelEpgComponent epg = detailsPage.epg();
 
-            // 1. Verify Today
-            epg.selectToday();
+            epg.selectDay("Today");
 
             Assert.assertTrue(
                     epg.isTodaySelected(),
@@ -255,8 +253,12 @@ public class GuestChannelsTest extends BaseGuestTest {
 
             log.info("Initial day: {}", today);
 
-            // 2. Tap next day
-            epg.selectNextDay();
+
+            LocalDate deviceToday = LocalDate.parse(
+                    DriverManager.getDriver().getDeviceTime("YYYY-MM-DD"));
+            String tomorrow = deviceToday.plusDays(1)
+                    .format(DateTimeFormatter.ofPattern("dd.MM"));
+            epg.selectDay(tomorrow);
 
             String nextDay = epg.getSelectedDay();
 
@@ -272,16 +274,14 @@ public class GuestChannelsTest extends BaseGuestTest {
 
             log.info("Tapped next day: {}", nextDay);
 
-            // 3. Tap previous day to return to Today
-            epg.selectPreviousDay();
+            epg.selectDay("Today");
 
             Assert.assertEquals(
                     epg.getSelectedDay(), today,
                     "Previous day did not return to Today"
             );
 
-            // 4. Swipe EPG content to previous day
-            epg.swipeToPreviousDay();
+            epg.swipeFromEpg("right");
 
             String previousDay = epg.getSelectedDay();
 
@@ -297,31 +297,27 @@ public class GuestChannelsTest extends BaseGuestTest {
 
             log.info("Swiped to previous day: {}", previousDay);
 
-            // 5. Swipe EPG content forward to Today
-            epg.swipeToNextDay();
+            epg.swipeFromEpg("left");
 
             Assert.assertEquals(
                     epg.getSelectedDay(), today,
                     "Swipe left did not return to Today"
             );
 
-            // 6. Swipe EPG content forward to next day
-            epg.swipeToNextDay();
+            epg.swipeFromEpg("left");
 
             Assert.assertEquals(
                     epg.getSelectedDay(), nextDay,
                     "Swipe left did not select next day"
             );
 
-            // 7. Swipe back to Today
-            epg.swipeToPreviousDay();
+            epg.swipeFromEpg("right");
 
             Assert.assertEquals(
                     epg.getSelectedDay(), today,
                     "Swipe right did not return to Today"
             );
 
-            // 8. Verify EPG entries still load
             epg.waitForProgramsToLoad();
 
             Assert.assertTrue(
@@ -350,10 +346,14 @@ public class GuestChannelsTest extends BaseGuestTest {
         ChannelDetailsPage detailsPage = openChannelForEpgCheck();
 
         try {
-            detailsPage.epg().selectToday();
+            detailsPage.epg().selectDay("Today");
             String today = detailsPage.epg().getSelectedDay();
 
-            detailsPage.epg().selectPreviousDay();
+            LocalDate deviceToday = LocalDate.parse(
+                    DriverManager.getDriver().getDeviceTime("YYYY-MM-DD"));
+            String yesterday = deviceToday.minusDays(1)
+                    .format(DateTimeFormatter.ofPattern("dd.MM"));
+            detailsPage.epg().selectDay(yesterday);
             String previousDay = detailsPage.epg().getSelectedDay();
 
             Assert.assertNotEquals(
@@ -365,7 +365,7 @@ public class GuestChannelsTest extends BaseGuestTest {
                     "EPG disappeared after selecting previous day"
             );
 
-            detailsPage.epg().selectToday();
+            detailsPage.epg().selectDay("Today");
             Assert.assertEquals(
                     detailsPage.epg().getSelectedDay(), today,
                     "Failed to return to Today from previous day"
@@ -385,16 +385,15 @@ public class GuestChannelsTest extends BaseGuestTest {
         ChannelDetailsPage detailsPage = openChannelForEpgCheck();
 
         try {
-            detailsPage.epg().selectToday();
+            detailsPage.epg().selectDay("Today");
             String selectedBefore = detailsPage.epg().getSelectedDay();
 
-            // These methods scroll the TAB STRIP, not the EPG ViewPager.
-            detailsPage.epg().swipeDaysLeft();
+            detailsPage.epg().swipeFromDays("left");
             Assert.assertTrue(
                     detailsPage.isEpgDisplayed(),
                     "EPG disappeared after swiping day tabs left"
             );
-            detailsPage.epg().swipeDaysRight();
+            detailsPage.epg().swipeFromDays("right");
             Assert.assertTrue(
                     detailsPage.isEpgDisplayed(),
                     "EPG disappeared after swiping day tabs right"
@@ -419,7 +418,7 @@ public class GuestChannelsTest extends BaseGuestTest {
         ChannelDetailsPage detailsPage = openChannelForEpgCheck();
 
         try {
-            detailsPage.epg().selectToday();
+            detailsPage.epg().selectDay("Today");
             detailsPage.epg().waitForProgramsToLoad();
 
             var programs = detailsPage.epg().getVisibleProgramInfo();
@@ -457,7 +456,7 @@ public class GuestChannelsTest extends BaseGuestTest {
         ChannelDetailsPage detailsPage = openChannelForEpgCheck();
 
         try {
-            detailsPage.epg().selectToday();
+            detailsPage.epg().selectDay("Today");
             detailsPage.epg().waitForProgramsToLoad();
             List<String> before = detailsPage.epg().getVisibleProgramTimes();
             Assert.assertFalse(before.isEmpty(), "No EPG programs before scrolling");
@@ -493,7 +492,7 @@ public class GuestChannelsTest extends BaseGuestTest {
 
         log.info("Verifying Guest live playback seek restriction");
 
-        ChannelDetailsPage detailsPage = openChannelForEpgCheck();
+        ChannelDetailsPage detailsPage = openChannelWithSeekControls(5);
 
         try {
             ChannelPlayerComponent player = detailsPage.player();
@@ -534,11 +533,200 @@ public class GuestChannelsTest extends BaseGuestTest {
     }
 
     @Test(
+            priority = 12,
+            description = "Verify Guest can set and remove EPG reminders for all intervals"
+    )
+    public void verifyGuestCanSetAndRemoveProgramReminder() {
+        log.info("Verifying Guest EPG reminders: 5, 15, 30 and 60 minutes early");
+        ChannelDetailsPage detailsPage = openChannelForEpgCheck();
+        ChannelEpgComponent epg = detailsPage.epg();
+        ChannelEpgComponent.ProgramInfo program = null;
+        boolean reminderNeedsCleanup = false;
+        Throwable failure = null;
+
+        try {
+            LocalDate deviceToday = LocalDate.parse(
+                    DriverManager.getDriver().getDeviceTime("YYYY-MM-DD"));
+            String futureDay = deviceToday.plusDays(2)
+                    .format(DateTimeFormatter.ofPattern("dd.MM"));
+            epg.selectDay(futureDay);
+            epg.waitForProgramsToLoad();
+            program = epg.getFirstVisibleReminderProgram();
+            log.info("Reminder target: {} on {} at {}", program.title(), futureDay, program.time());
+
+            List<String> expectedOptions = List.of("Remind 5 mins early", "Remind 15 mins early",
+                    "Remind 30 mins early", "Remind 60 mins early");
+            for (int minutes : List.of(5, 15, 30, 60)) {
+                reminderNeedsCleanup = true;
+                if (!epg.tapReminder(program)) {
+                    log.info("Cleared an existing reminder for the selected program");
+                    Assert.assertTrue(epg.tapReminder(program),
+                            "Reminder options did not open after clearing the existing reminder");
+                }
+                Assert.assertEquals(epg.getReminderOptions(), expectedOptions,
+                        "Unexpected reminder intervals for a future program");
+
+                epg.selectReminder(minutes);
+                log.info("Reminder set confirmation received: {} minutes early", minutes);
+
+                Assert.assertFalse(epg.tapReminder(program),
+                        "Expected removal confirmation, but reminder options opened instead");
+                reminderNeedsCleanup = false;
+                log.info("Reminder removed confirmation received: {} minutes early", minutes);
+            }
+        } catch (RuntimeException | AssertionError e) {
+            failure = e;
+            throw e;
+        } finally {
+            try {
+                if (reminderNeedsCleanup && program != null) {
+                    epg.clearReminder(program);
+                }
+                detailsPage.tapBack();
+                detailsPage.waitUntilClosed();
+            } catch (RuntimeException | AssertionError cleanupFailure) {
+                if (failure != null) {
+                    failure.addSuppressed(cleanupFailure);
+                } else {
+                    throw cleanupFailure;
+                }
+            }
+        }
+    }
+
+    @Test(
+            priority = 13,
+            description = "Verify a Guest reminder notification opens its channel"
+    )
+    public void verifyGuestReminderNotificationOpensChannel() {
+        var driver = DriverManager.getDriver();
+        ChannelsPage channels = guestPage.openChannels();
+        channels.openAllChannels();
+        channels.waitForChannelsToLoad();
+        Assert.assertTrue(channels.getVisibleChannelCount() > 0, "No channels available");
+
+        int channelIndex = ThreadLocalRandom.current().nextInt(channels.getVisibleChannelCount());
+        String channelName = channels.getChannelName(channelIndex);
+        ChannelDetailsPage details = channels.openChannel(channelIndex);
+        ProgramReminderNotification notification = new ProgramReminderNotification(driver);
+        ChannelEpgComponent.ProgramInfo program = null;
+        boolean reminderNeedsCleanup = false;
+        Throwable failure = null;
+
+        try {
+            Assert.assertTrue(details.isChannelDetailsDisplayed(), "Channel Details did not open");
+            log.info("Checking only channel {} for a reminder due soon", channelName);
+            ChannelEpgComponent epg = details.epg();
+            epg.selectDay("Today");
+            epg.waitForProgramsToLoad();
+
+            OffsetDateTime deviceNow = OffsetDateTime.parse(driver.getDeviceTime());
+            OffsetDateTime programStart = null;
+            int reminderMinutes = 0;
+            Duration shortestWait = Duration.ofMinutes(5).plusSeconds(1);
+            for (ChannelEpgComponent.ProgramInfo candidate : epg.getVisibleProgramInfo()) {
+                OffsetDateTime start = deviceNow.toLocalDate()
+                        .atTime(LocalTime.parse(candidate.time(), DateTimeFormatter.ofPattern("H:mm")))
+                        .atOffset(deviceNow.getOffset());
+                for (int minutes : List.of(5, 15, 30, 60)) {
+                    Duration untilReminder = Duration.between(deviceNow, start.minusMinutes(minutes));
+                    if (untilReminder.compareTo(Duration.ofSeconds(30)) >= 0
+                            && untilReminder.compareTo(Duration.ofMinutes(5)) <= 0
+                            && untilReminder.compareTo(shortestWait) < 0) {
+                        program = candidate;
+                        programStart = start;
+                        reminderMinutes = minutes;
+                        shortestWait = untilReminder;
+                    }
+                }
+            }
+            if (program == null) {
+                throw new SkipException("No visible program has a 5/15/30/60-minute reminder "
+                        + "due in 30 seconds–5 minutes on "
+                        + channelName + "; no other channels were searched");
+            }
+
+            notification.open();
+            if (notification.isPresent()) {
+                throw new SkipException("A TeamTV reminder notification already exists; "
+                        + "cannot safely distinguish it from this test's reminder");
+            }
+            notification.closeIfOpen();
+
+            reminderNeedsCleanup = true;
+            if (!epg.tapReminder(program)) {
+                log.info("Cleared an existing reminder for {} at {}", program.title(), program.time());
+                Assert.assertTrue(epg.tapReminder(program), "Reminder options did not open");
+            }
+            OffsetDateTime due = programStart.minusMinutes(reminderMinutes);
+            if (!OffsetDateTime.parse(driver.getDeviceTime()).isBefore(due.minusSeconds(10))) {
+                throw new SkipException("Too little time remains to set the "
+                        + reminderMinutes + "-minute reminder safely");
+            }
+            epg.selectReminder(reminderMinutes);
+            log.info("Selected {}-minute reminder for {} on {}; program starts at {}, notification due at {}",
+                    reminderMinutes, program.title(), channelName, programStart, due);
+
+            details.tapBack();
+            details.waitUntilClosed();
+            Assert.assertTrue(channels.isChannelsScreenDisplayed(), "Channels screen did not return");
+            notification.open();
+
+            long waitSeconds = Math.max(1, Duration.between(
+                    OffsetDateTime.parse(driver.getDeviceTime()), due.plusSeconds(30)).getSeconds());
+            Assert.assertTrue(waitSeconds <= 330, "Device time changed; notification wait exceeds limit");
+            notification.waitForDelivery(Duration.ofSeconds(waitSeconds));
+            OffsetDateTime received = OffsetDateTime.parse(driver.getDeviceTime());
+            Assert.assertFalse(received.isBefore(due.minusSeconds(15)),
+                    "Reminder arrived too early: expected " + due + ", observed " + received);
+            Assert.assertFalse(received.isAfter(due.plusSeconds(30)),
+                    "Reminder arrived too late: expected " + due + ", observed " + received);
+
+            notification.tap();
+            Assert.assertTrue(details.isChannelDetailsDisplayed(),
+                    "Notification did not open Channel Details");
+            Assert.assertEquals(details.getChannelName(), channelName,
+                    "Reminder notification opened the wrong channel");
+            log.info("Reminder notification arrived and opened the expected channel: {}", channelName);
+        } catch (RuntimeException | AssertionError e) {
+            failure = e;
+            throw e;
+        } finally {
+            try {
+                notification.closeIfOpen();
+                details.epg().closeReminderOptionsIfOpen();
+                if (details.isChannelDetailsDisplayed()) {
+                    details.tapBack();
+                    details.waitUntilClosed();
+                }
+                if (reminderNeedsCleanup && program != null) {
+                    // Reopen only the original row; never search other channels during cleanup.
+                    channels.openAllChannels();
+                    channels.waitForChannelsToLoad();
+                    Assert.assertEquals(channels.getChannelName(channelIndex), channelName,
+                            "Channel list changed; cannot safely clean up the reminder");
+                    ChannelDetailsPage original = channels.openChannel(channelIndex);
+                    original.epg().selectDay("Today");
+                    original.epg().waitForProgramsToLoad();
+                    original.epg().clearReminder(program);
+                    original.tapBack();
+                    original.waitUntilClosed();
+                }
+            } catch (RuntimeException | AssertionError cleanupFailure) {
+                if (failure != null) {
+                    failure.addSuppressed(cleanupFailure);
+                } else {
+                    throw cleanupFailure;
+                }
+            }
+        }
+    }
+
+    @Test(
             priority = 11,
             description = "Verify Guest cannot start catch-up from a past EPG program"
     )
     public void verifyGuestCannotStartCatchUpFromEpg() {
-
         log.info("Verifying Guest EPG catch-up restriction");
 
         ChannelDetailsPage detailsPage = openChannelForEpgCheck();
@@ -548,8 +736,12 @@ public class GuestChannelsTest extends BaseGuestTest {
 
             long before = player.getElapsedSeconds();
 
-            detailsPage.epg().selectToday();
-            detailsPage.epg().selectPreviousDay();
+            detailsPage.epg().selectDay("Today");
+            LocalDate deviceToday = LocalDate.parse(
+                    DriverManager.getDriver().getDeviceTime("YYYY-MM-DD"));
+            String yesterday = deviceToday.minusDays(1)
+                    .format(DateTimeFormatter.ofPattern("dd.MM"));
+            detailsPage.epg().selectDay(yesterday);
             detailsPage.epg().waitForProgramsToLoad();
 
             var programs = detailsPage.epg().getVisibleProgramInfo();

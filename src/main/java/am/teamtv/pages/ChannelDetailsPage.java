@@ -52,9 +52,43 @@ public class ChannelDetailsPage extends BasePage {
         return getText(channelName);
     }
 
+    /** Waits up to 10 s for the channel name to differ from the given one; returns the new name or the old one. */
+    public String waitForChannelNameChange(String previous) {
+        long end = System.currentTimeMillis() + 10_000;
+        while (System.currentTimeMillis() < end) {
+            try {
+                String current = getChannelName().trim();
+                if (!current.isEmpty() && !current.equals(previous)) {
+                    return current;
+                }
+            } catch (RuntimeException ignored) {
+                // name view is redrawn while the channel switches
+            }
+            try {
+                Thread.sleep(300);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return previous;
+    }
+
     public boolean isEpgDisplayed() {
         return isDisplayed(epgDays)
                 && isDisplayed(epgList);
+    }
+
+    // LIVE label next to the channel name in the current-channel row.
+    private final By liveLabel =
+            AppiumBy.id("tv.mediastage.beetv:id/nowIcon");
+
+    public boolean isLiveLabelDisplayed() {
+        return isDisplayed(liveLabel);
+    }
+
+    public boolean isFavoriteStarDisplayed() {
+        return isDisplayed(favoriteIcon);
     }
 
     public void toggleFavorite() {

@@ -47,8 +47,9 @@ public class LoginPage extends BasePage {
 
     private static final String USERNAME_HINT = "Username";
     private static final String EMAIL_HINT = "Email";
+    private static final String PHONE_HINT = "Phone number";
 
-    private static final String SWITCH_TO_EMAIL = "Log In with email";
+    private static final String SWITCH_TO_PHONE = "Log in with phone number";
     private static final String SWITCH_TO_USERNAME = "Log In with username";
 
 
@@ -58,9 +59,16 @@ public class LoginPage extends BasePage {
 
 
     public boolean isLoginPageDisplayed() {
-        return isDisplayed(loginIdentifierField)
-                && isDisplayed(passwordField)
-                && isDisplayed(loginButton);
+        try {
+            return wait.until(d -> isVisibleNow(loginIdentifierField)
+                    && isVisibleNow(passwordField)
+                    && isVisibleNow(loginButton));
+        } catch (org.openqa.selenium.TimeoutException e) {
+            log.warn("Login screen not detected: identifier={}, password={}, loginButton={}",
+                    isVisibleNow(loginIdentifierField), isVisibleNow(passwordField),
+                    isVisibleNow(loginButton));
+            return false;
+        }
     }
 
     public boolean isVisibleNow() {
@@ -96,7 +104,7 @@ public class LoginPage extends BasePage {
 
     public boolean isUsernameLoginMode() {
         return USERNAME_HINT.equals(getLoginIdentifierHint())
-                && SWITCH_TO_EMAIL.equals(getSwitchLoginModeText());
+                && SWITCH_TO_PHONE.equals(getSwitchLoginModeText());
     }
 
     public boolean isEmailLoginMode() {
@@ -104,20 +112,41 @@ public class LoginPage extends BasePage {
                 && SWITCH_TO_USERNAME.equals(getSwitchLoginModeText());
     }
 
-    public void switchToUsernameLogin() {
-        if (!isUsernameLoginMode()) {
-            tap(switchLoginModeButton);
-        }
+    public boolean isPhoneLoginMode() {
+        WebElement identifier = waitForVisible(loginIdentifierField);
+        return PHONE_HINT.equals(identifier.getAttribute("hint"))
+                || PHONE_HINT.equals(identifier.getText());
+    }
 
-        wait.until(driver -> isUsernameLoginMode());
+    public void switchToPhoneLogin() {
+        switchLoginModeUntil(this::isPhoneLoginMode, "phone");
+    }
+
+    public void switchToUsernameLogin() {
+        switchLoginModeUntil(this::isUsernameLoginMode, "username");
     }
 
     public void switchToEmailLogin() {
-        if (!isEmailLoginMode()) {
-            tap(switchLoginModeButton);
-        }
+        switchLoginModeUntil(this::isEmailLoginMode, "email");
+    }
 
-        wait.until(driver -> isEmailLoginMode());
+    /**
+     * The mode button cycles through phone / email / username, and the starting mode differs
+     * (e.g. after logout). Tap it until the wanted mode is shown, at most 3 times.
+     */
+    private void switchLoginModeUntil(java.util.function.BooleanSupplier isWantedMode, String modeName) {
+        for (int taps = 0; taps < 3; taps++) {
+            if (isWantedMode.getAsBoolean()) {
+                return;
+            }
+            String before = getSwitchLoginModeText();
+            tap(switchLoginModeButton);
+            wait.until(d -> !before.equals(getSwitchLoginModeText()));
+        }
+        if (!isWantedMode.getAsBoolean()) {
+            throw new IllegalStateException("Could not switch login to " + modeName + " mode; button now says: "
+                    + getSwitchLoginModeText() + ", field hint: " + getLoginIdentifierHint());
+        }
     }
 
     public void enterLoginIdentifier(String identifier) {
@@ -171,7 +200,7 @@ public class LoginPage extends BasePage {
             WebElement error = driver.findElement(passwordError);
             String text = error.getText();
 
-            return text.isBlank() ? text : null;
+            return text.isBlank() ? null : text;
         });
     }
 

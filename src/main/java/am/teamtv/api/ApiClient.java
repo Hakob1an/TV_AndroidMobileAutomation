@@ -74,28 +74,47 @@ public class ApiClient {
     }
 
     public Response get(String endpoint) {
-        return request()
-                .when()
-                .get(endpoint);
+        return send(r -> r.when().get(endpoint));
     }
 
     public Response post(String endpoint, Object body) {
-        return request()
-                .body(body)
-                .when()
-                .post(endpoint);
+        return send(r -> r.body(body).when().post(endpoint));
+    }
+
+    public Response post(String endpoint, Object body, java.util.Map<String, String> headers) {
+        return send(r -> r.headers(headers).body(body).when().post(endpoint));
     }
 
     public Response put(String endpoint, Object body) {
-        return request()
-                .body(body)
-                .when()
-                .put(endpoint);
+        return send(r -> r.body(body).when().put(endpoint));
     }
 
     public Response delete(String endpoint) {
-        return request()
-                .when()
-                .delete(endpoint);
+        return send(r -> r.when().delete(endpoint));
+    }
+
+    /**
+     * Sends the request; if the API says the token has expired (status 3), logs the same account in again
+     * (SharedApiLogin) and repeats it once. Long test runs outlive the login token.
+     */
+    private Response send(java.util.function.Function<RequestSpecification, Response> call) {
+        Response response = call.apply(request());
+        if (session != null && tokenExpired(response)) {
+            ApiSession renewed = SharedApiLogin.renew(session);
+            if (renewed != null) {
+                session = renewed;
+                response = call.apply(request());
+            }
+        }
+        return response;
+    }
+
+    private static boolean tokenExpired(Response response) {
+        try {
+            Object status = response.jsonPath().get("status");
+            return status instanceof Number n && n.intValue() == 3;
+        } catch (RuntimeException notJson) {
+            return false;
+        }
     }
 }

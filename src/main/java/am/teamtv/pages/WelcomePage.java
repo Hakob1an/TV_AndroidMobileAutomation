@@ -38,6 +38,13 @@ public class WelcomePage extends BasePage {
                 && isSkipButtonDisplayed();
     }
 
+    // Instant check without the 20s wait; use inside polling loops and state branches.
+    public boolean isWelcomePageVisibleNow() {
+        return isVisibleNow(loginButton)
+                && isVisibleNow(signUpButton)
+                && isVisibleNow(skipButton);
+    }
+
     public boolean isLoginButtonDisplayed() {
         return isDisplayed(loginButton);
     }
