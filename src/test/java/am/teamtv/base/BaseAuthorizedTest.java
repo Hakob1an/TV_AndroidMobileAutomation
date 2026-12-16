@@ -20,7 +20,7 @@ import java.time.Duration;
 
 /**
  * Base for tests that run as a signed-in subscriber.
- * Requires the app to be already signed in on the device (no login is performed here).
+ * Signs in from Welcome or reuses the active test account.
  */
 public abstract class BaseAuthorizedTest extends BaseTest {
 
@@ -34,10 +34,26 @@ public abstract class BaseAuthorizedTest extends BaseTest {
         resetLeftoverUiState();
 
         ProfilePage profilePage = new ProfilePage(driver);
-        profilePage.openProfile();
-
-        if (!profilePage.isAuthenticatedProfileDisplayed() && new WelcomePage(driver).isWelcomePageVisibleNow()) {
+        WelcomePage welcome = new WelcomePage(driver);
+        LoginPage leftOnLogin = new LoginPage(driver);
+        new WebDriverWait(driver, Duration.ofSeconds(20)).until(d -> {
+            // A failed login in an earlier class can leave the app on Login: go back to Welcome.
+            if (leftOnLogin.isVisibleNow()) {
+                log.info("App was left on the Login screen: going back to Welcome");
+                leftOnLogin.returnFromLogin();
+            }
+            return welcome.isWelcomePageVisibleNow()
+                    || !d.findElements(io.appium.java_client.AppiumBy.id("tv.mediastage.beetv:id/profileTab")).isEmpty();
+        });
+        if (welcome.isWelcomePageVisibleNow()) {
             loginFromWelcome(accountUsername(), accountPassword());
+            rememberAccount(accountUsername());
+        }
+        profilePage.openProfile();
+        if (!profilePage.isAuthenticatedProfileDisplayed() && profilePage.isGuestLoginDisplayed()) {
+            // A guest class ran before this one (the app is in Guest mode): log in from the guest Profile.
+            log.info("App is in Guest mode: logging in from the guest Profile");
+            loginOn(profilePage.openGuestLogin(), accountUsername(), accountPassword());
             rememberAccount(accountUsername());
             profilePage.openProfile();
         }
@@ -186,14 +202,56 @@ public abstract class BaseAuthorizedTest extends BaseTest {
             return welcome.isWelcomePageVisibleNow();
         });
 
-        LoginPage login = welcome.openLogin();
-        Assert.assertTrue(login.isLoginPageDisplayed(), "Login page did not open from Welcome");
-        // The login screen opens in username/phone mode, which accepts the username as is: no mode switch.
+        loginOn(welcome.openLogin(), username, password);
+    }
+
+    /** Logs in on an open Login screen and waits for Channels (skips if the API refuses the account too). */
+    private void loginOn(LoginPage login, String username, String password) {
+        Assert.assertTrue(login.isLoginPageDisplayed(), "Login page did not open");
+        if (username.contains("@")) login.switchToEmailLogin();
+        else login.switchToPhoneLogin();
         login.login(username, password);
 
-        Assert.assertTrue(new ChannelsPage(driver).isChannelsScreenDisplayed(),
-                "Channels screen not shown after login");
-        log.info("Logged in from Welcome screen");
+        if (!new ChannelsPage(driver).isChannelsScreenDisplayed()) {
+            skipIfApiRefuses(username, password, login);
+            Assert.fail("Channels screen not shown after login");
+        }
+        log.info("Logged in{}", new ChannelsPage(driver).hasNoChannels() ? " (this account has no channels)" : "");
+    }
+
+    /**
+     * The app did not reach Channels. If the login API on this environment also refuses the account (wrong
+     * password, unknown on this server, device limit), it is the account, not the app: go back to Welcome and
+     * skip, so the class shows as skipped with the reason instead of failing every test.
+     * (Called only after a failed login: a refused login issues no token, so it cancels no other API session.)
+     */
+    private void skipIfApiRefuses(String username, String password, LoginPage login) {
+        String apiError;
+        try {
+            apiError = new am.teamtv.api.AuthApi().loginError(
+                    am.teamtv.api.AuthApi.mobileLoginBody(username, password), am.teamtv.api.AuthApi.MOBILE_LOGIN_HEADERS);
+        } catch (RuntimeException e) {
+            log.warn("Could not check the account with the login API", e);
+            return;
+        }
+        if (apiError == null) {
+            return;   // the API accepts it, so the app's failure is real
+        }
+        String uiError = "";
+        try {
+            uiError = login.getPasswordErrorNow();
+            if (login.isVisibleNow()) login.returnFromLogin();
+        } catch (RuntimeException e) {
+            log.warn("Could not leave the Login screen", e);
+        }
+        String reason = "Account " + mask(username) + " cannot log in on " + TestConfig.apiBaseUrl()
+                + "': API says '" + apiError + "'" + (uiError.isBlank() ? "" : ", app says '" + uiError + "'");
+        log.warn("SKIPPED: {}", reason);
+        throw new org.testng.SkipException(reason);
+    }
+
+    private static String mask(String login) {
+        return login.length() <= 4 ? "****" : login.substring(0, 3) + "****" + login.substring(login.length() - 2);
     }
 
     /** If a test left the app logged out (on Welcome), log back in so later tests can run. */
@@ -209,8 +267,12 @@ public abstract class BaseAuthorizedTest extends BaseTest {
         ChannelsPage channels = new GuestPage(driver).openChannels();
         channels.closeSearch();
         channels.openAllChannels();
-        channels.waitForChannelsToLoad();
         Assert.assertTrue(channels.isChannelsScreenDisplayed(), "Channels screen did not open");
+        if (channels.hasNoChannels()) {
+            // allowed: an account can have no channels; tests that need one can't run on it
+            throw new org.testng.SkipException("Account " + mask(accountUsername()) + " has no channels on "
+                    + TestConfig.apiBaseUrl() + ": nothing to test here");
+        }
         return channels;
     }
 }

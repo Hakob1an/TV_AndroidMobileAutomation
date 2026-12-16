@@ -258,7 +258,7 @@ public class ChannelPlayerTest extends BaseAuthorizedTest {
     /** Opens the first of the first N channels whose live time moves forward. */
     private ChannelDetailsPage openPlayableChannel(int maxAttempts) {
         channels = openChannelsTab();
-        List<String> names = availableOnly(channels.getVisibleChannelNames());
+        List<String> names = am.teamtv.base.UnplayableChannels.lastToTry(availableOnly(channels.getVisibleChannelNames()));
         List<String> tried = new ArrayList<>();
 
         for (String name : names.subList(0, Math.min(maxAttempts, names.size()))) {
@@ -269,6 +269,7 @@ public class ChannelPlayerTest extends BaseAuthorizedTest {
                 return page;
             }
             tried.add(name);
+            am.teamtv.base.UnplayableChannels.add(name);
             closeDetails(page, "not-playable-" + tried.size());
             channels.waitForChannelsToLoad();
         }

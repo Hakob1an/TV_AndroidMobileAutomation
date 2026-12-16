@@ -4,7 +4,9 @@ import am.teamtv.config.TestConfig;
 import am.teamtv.models.ApiSession;
 
 import io.restassured.path.json.JsonPath;
+import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -22,6 +24,8 @@ public final class SharedApiLogin {
 
     private static final Map<String, JsonPath> JSON = new HashMap<>();
     private static final Map<String, ApiSession> SESSION = new HashMap<>();
+    private static final Map<String, String> PASSWORDS = new HashMap<>();
+    private static final String DEVICE_LIMIT = "Device limit error";
 
     private SharedApiLogin() {
     }
@@ -66,25 +70,42 @@ public final class SharedApiLogin {
      * of these accounts). Every later session() / vodSession() call returns the new one too.
      */
     public static synchronized ApiSession renew(ApiSession expired) {
-        for (String[] account : new String[][]{
-                {TestConfig.testUsername(), TestConfig.testPassword()},
-                {TestConfig.purchaseUsername(), TestConfig.purchasePassword()},
-                {TestConfig.vodUsername(), TestConfig.vodPassword()}}) {
-            ApiSession cached = SESSION.get(account[0]);
-            if (cached != null && cached.subscriberId() != null && cached.subscriberId().equals(expired.subscriberId())) {
-                JSON.remove(account[0]);
-                SESSION.remove(account[0]);
-                return session(account[0], account[1]);
+        for (Map.Entry<String, ApiSession> cached : new ArrayList<>(SESSION.entrySet())) {
+            ApiSession s = cached.getValue();
+            String username = cached.getKey();
+            if (s != null && s.subscriberId() != null && s.subscriberId().equals(expired.subscriberId())
+                    && PASSWORDS.containsKey(username)) {
+                JSON.remove(username);
+                SESSION.remove(username);
+                return session(username, PASSWORDS.get(username));
             }
         }
         return null;
     }
 
     private static synchronized JsonPath json(String username, String password) {
-        return JSON.computeIfAbsent(username, u -> new AuthApi().loginJson(
-                AuthApi.mobileLoginBody(u, password, u.equals(TestConfig.accountUsername("usernameLogin"))
-                        ? AuthApi.TEST_MOBILE_UNIQUE_ID : AuthApi.TEST_MOBILE_UNIQUE_ID_2),
-                AuthApi.MOBILE_LOGIN_HEADERS));
+        PASSWORDS.put(username, password);
+        return JSON.computeIfAbsent(username, u -> login(u, password));
+    }
+
+    /**
+     * Logs in as the account's usual test device; if the account is at its device limit, tries the other test device
+     * ID (it may already be one of the account's devices), so a full account does not fail every API call.
+     */
+    private static JsonPath login(String username, String password) {
+        String preferred = username.equals(TestConfig.accountUsername("usernameLogin"))
+                ? AuthApi.TEST_MOBILE_UNIQUE_ID : AuthApi.TEST_MOBILE_UNIQUE_ID_2;
+        String other = preferred.equals(AuthApi.TEST_MOBILE_UNIQUE_ID)
+                ? AuthApi.TEST_MOBILE_UNIQUE_ID_2 : AuthApi.TEST_MOBILE_UNIQUE_ID;
+        AuthApi auth = new AuthApi();
+        String error = auth.loginError(AuthApi.mobileLoginBody(username, password, preferred), AuthApi.MOBILE_LOGIN_HEADERS);
+        String device = preferred;
+        if (DEVICE_LIMIT.equals(error)) {
+            LoggerFactory.getLogger(SharedApiLogin.class).warn(
+                    "API login: account is at its device limit as '{}', trying test device '{}'", preferred, other);
+            device = other;
+        }
+        return auth.loginJson(AuthApi.mobileLoginBody(username, password, device), AuthApi.MOBILE_LOGIN_HEADERS);
     }
 
     private static synchronized ApiSession session(String username, String password) {

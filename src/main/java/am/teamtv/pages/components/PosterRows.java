@@ -100,7 +100,9 @@ public class PosterRows extends BasePage {
         for (String direction : new String[]{"down", "up"}) {
             int quietEnds = 0;
             for (int i = 0; i < 60 && !found && quietEnds < 3; i++) {
-                if (scrollVertical(direction, 0.35)) {
+                // two step sizes in turn: one fixed step is about one row tall, so a row title can land just above
+                // the screen after every step and never be seen (Marvel Universe, 15 Dec)
+                if (scrollVertical(direction, i % 2 == 0 ? 0.35 : 0.2)) {
                     quietEnds = 0;
                 } else {
                     // "can't scroll" also while the app is still loading the next rows: wait and try again (3 times)
@@ -131,10 +133,13 @@ public class PosterRows extends BasePage {
      * fully on screen (posters and names); at the bottom edge only the top of the posters shows.
      */
     public void bringRowFullyIntoView(String row, java.util.function.Consumer<Void> scrollPageDown) {
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 6; i++) {
             WebElement list = rowList(row);
+            // the row must end above the bottom tab bar, with the poster names showing (posters alone are not enough:
+            // their names can be hidden under the tab bar, Cartoons 15 Dec)
             if (list != null && list.getRect().getHeight() > 300
-                    && list.getRect().getY() + list.getRect().getHeight() < screenHeight() * 0.9) {
+                    && list.getRect().getY() + list.getRect().getHeight() < contentBottom() - 10
+                    && !rowTexts(row).isEmpty()) {
                 return;
             }
             scrollPageDown.accept(null);
@@ -283,6 +288,19 @@ public class PosterRows extends BasePage {
             }
         }
         return out;
+    }
+
+    /** Top of the bottom tab bar (where the page's content ends), or 90% of the screen if there is no tab bar. */
+    private int contentBottom() {
+        List<WebElement> bar = driver.findElements(AppiumBy.id(ID + "bottomPanelLayout"));
+        try {
+            if (!bar.isEmpty()) {
+                return bar.get(0).getRect().getY();
+            }
+        } catch (StaleElementReferenceException ignored) {
+            // fall back below
+        }
+        return (int) (screenHeight() * 0.9);
     }
 
     private int screenHeight() {

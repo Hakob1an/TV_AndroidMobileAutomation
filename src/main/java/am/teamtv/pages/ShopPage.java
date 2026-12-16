@@ -143,10 +143,17 @@ public class ShopPage extends BasePage {
     public String openRandomAvailableChannel() {
         By items = AppiumBy.xpath("//*[@resource-id='tv.mediastage.beetv:id/shop_channels_RV']/*"
                 + "[.//*[@resource-id='tv.mediastage.beetv:id/shopChannelTitleTV' and string-length(normalize-space(@text))>0]]");
+        By openedSheet = AppiumBy.id("tv.mediastage.beetv:id/design_bottom_sheet");
         int[] staleRetries = {0};
+        String[] tapped = {null};
         return new WebDriverWait(driver, Duration.ofSeconds(20))
                 .withMessage("No available channel could be opened in Shop")
                 .until(d -> {
+            // A channel was already tapped and its sheet is up: never tap again. (A tap that went through but
+            // came back as a stale element used to be retried on a row behind the sheet, which closed it.)
+            if (tapped[0] != null && !d.findElements(openedSheet).isEmpty()) {
+                return tapped[0];
+            }
             try {
                 List<WebElement> found = new ArrayList<>(d.findElements(items));
                 Collections.shuffle(found);
@@ -156,6 +163,7 @@ public class ShopPage extends BasePage {
                     }
                     String name = item.findElement(channelNames).getText().trim();
                     WebElement logo = item.findElements(channelLogos).stream().findFirst().orElse(item);
+                    tapped[0] = name;
                     logo.click();
                     return name;
                 }
@@ -167,6 +175,12 @@ public class ShopPage extends BasePage {
                 return null;
             }
         });
+    }
+
+    /** "There are no channels available for purchase" shown in the Channels tab (no wait). */
+    public boolean isNoChannelsMessageShown() {
+        return !driver.findElements(AppiumBy.xpath("//*[@resource-id='tv.mediastage.beetv:id/emptyLayout']"
+                + "//*[@text='There are no channels available for purchase']")).isEmpty();
     }
 
     public boolean isGooglePlayPaymentToastDisplayed() {

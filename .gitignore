@@ -63,6 +63,5 @@ build/
 #Console logging settings#
 /out/
 
-SHOP_BUGS.md
+BUGS.md
 TeamTV.apk
-VOD_BUGS.md

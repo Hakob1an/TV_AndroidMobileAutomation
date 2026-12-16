@@ -331,10 +331,28 @@ public abstract class BaseVodTest extends BaseAuthorizedTest {
                 backToVodRoot();
             }
             openSection(section);
+            // right after returning from the player the VOD page can still be settling and ignore the tap:
+            // wait for the section, and tap once more if the main page is still shown
+            if (!waitForSection(section, 8) && vod.isVodDisplayed()) {
+                log.warn("{} did not open from the VOD page; tapping it again", section);
+                openSection(section);
+                waitForSection(section, 8);
+            }
         }
         Assert.assertTrue(section.equalsIgnoreCase(currentSectionTitle()),
                 "Expected to be in " + section + " to search, but the screen is '" + currentSectionTitle() + "'");
         vod.openSearch();
+    }
+
+    private boolean waitForSection(String section, int seconds) {
+        long end = System.currentTimeMillis() + seconds * 1000L;
+        while (System.currentTimeMillis() < end) {
+            if (section.equalsIgnoreCase(currentSectionTitle())) {
+                return true;
+            }
+            sleep(500);
+        }
+        return false;
     }
 
     /** Title of the screen shown now (e.g. "Movies"), or empty if it has none. */

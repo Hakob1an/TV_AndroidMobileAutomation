@@ -149,6 +149,115 @@ public class SubscriptionsPage extends BasePage {
         tap(autorenewSwitch(title));
     }
 
+    /**
+     * Every row of the history, top to bottom, scrolling to the end. Only rows fully inside the list are read on each
+     * screen; screens are joined where the rows overlap.
+     */
+    /**
+     * Every row, top to bottom. The list is dragged slowly by a known distance, so the rows already collected are
+     * found by position as well as by text: rows with the same texts (several "TeamTV Max, 1 AMD, 04.11 - 04.11")
+     * used to be merged when the overlap was found by text alone.
+     */
+    public java.util.List<Row> allRows() {
+        scrollListToTop(subscriptionsList);
+        org.openqa.selenium.Rectangle list = waitForVisible(subscriptionsList).getRect();
+        int x = list.getX() + list.getWidth() / 2;
+        int from = list.getY() + list.getHeight() * 85 / 100;
+        int to = list.getY() + list.getHeight() * 30 / 100;
+        Object ratio = driver.getCapabilities().getCapability("appium:pixelRatio");
+        double density = ratio == null ? 2.75 : Double.parseDouble(ratio.toString());
+        int slop = (int) Math.round(8 * density);   // RecyclerView ignores the first 8 dp of a drag
+        int expectedShift = from - to - slop;
+
+        java.util.List<Placed> shown = placedRows();
+        java.util.List<Row> all = new java.util.ArrayList<>(shown.stream().map(Placed::row).toList());
+        for (int i = 0; i < 80; i++) {
+            Gestures.drag(driver, x, from, x, to, 1_200);
+            pauseMs(500);
+            java.util.List<Placed> now = placedRows();
+            if (now.equals(shown)) {
+                break;                                // nothing moved: the end of the list
+            }
+            int k = overlap(shown, now, expectedShift);
+            now.subList(k, now.size()).forEach(p -> all.add(p.row()));
+            shown = now;
+        }
+        return all;
+    }
+
+    /** A fully shown row and the y of its top edge. */
+    private record Placed(Row row, int top, int height) {
+    }
+
+    /** Rows shown now with all their texts, top to bottom (a half-shown row at the edge is left out). */
+    public java.util.List<Row> fullyVisibleRows() {
+        return placedRows().stream().map(Placed::row).toList();
+    }
+
+    private java.util.List<Placed> placedRows() {
+        java.util.List<Placed> rows = new java.util.ArrayList<>();
+        for (org.openqa.selenium.WebElement item : driver.findElements(AppiumBy.xpath(
+                "//*[@resource-id='" + ID + "shop_subscriptions_RV']/*[.//*[@resource-id='" + ID + "titleTV']]"))) {
+            java.util.List<org.openqa.selenium.WebElement> sw = item.findElements(AppiumBy.id(ID + "prolongSwitch"));
+            boolean has = !sw.isEmpty();
+            Row row = new Row(textIn(item, "titleTV"), textIn(item, "priceTV"), textIn(item, "periodTV"),
+                    textIn(item, "prolongText"), has,
+                    has && "true".equals(sw.get(0).getAttribute("checked")),
+                    has && "true".equals(sw.get(0).getAttribute("enabled")),
+                    !item.findElements(AppiumBy.id(ID + "cancelButton")).isEmpty());
+            org.openqa.selenium.Rectangle r = item.getRect();
+            rows.add(new Placed(row, r.getY(), r.getHeight()));
+        }
+        // a half-shown row at the edge has no price or period yet
+        rows.removeIf(p -> p.row().title().isEmpty() || p.row().price().isEmpty() || p.row().period().isEmpty());
+        rows.sort(java.util.Comparator.comparingInt(Placed::top));
+        return rows;
+    }
+
+    /**
+     * How many rows at the start of {@code now} were already shown at the end of {@code before}. Of the overlaps
+     * whose texts match, takes the one whose implied movement is closest to the drag distance (at the end of the
+     * list the list moves less than the drag, so only movements up to the drag distance count).
+     */
+    private static int overlap(java.util.List<Placed> before, java.util.List<Placed> now, int expectedShift) {
+        int rowHeight = now.isEmpty() ? 1 : Math.max(1, now.get(0).height());
+        int best = 0;
+        int bestDistance = Integer.MAX_VALUE;
+        for (int k = Math.min(before.size(), now.size()); k > 0; k--) {
+            boolean sameTexts = true;
+            for (int j = 0; j < k; j++) {
+                if (!before.get(before.size() - k + j).row().equals(now.get(j).row())) {
+                    sameTexts = false;
+                    break;
+                }
+            }
+            if (!sameTexts) {
+                continue;
+            }
+            int shift = before.get(before.size() - k).top() - now.get(0).top();
+            if (shift > expectedShift + rowHeight / 2) {
+                continue;
+            }
+            int distance = Math.abs(expectedShift - shift);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = k;
+            }
+        }
+        return best;
+    }
+
+    public void scrollToTop() {
+        scrollListToTop(subscriptionsList);
+    }
+
+    /** Taps the newest row with this name (on its title). */
+    public void tapRow(String title) {
+        findRow(title);
+        tap(AppiumBy.xpath("(//*[@resource-id='" + ID + "shop_subscriptions_RV']//*[@resource-id='" + ID
+                + "titleTV' and normalize-space(@text)=" + ShopPage.xpathLiteral(title) + "])[1]"));
+    }
+
     /** The Cancel button (postpaid device subscriptions have it instead of a switch) of the newest row with this name. */
     private By cancelButton(String title) {
         return AppiumBy.xpath("(//*[@resource-id='" + ID + "shop_subscriptions_RV']/*[.//*[@resource-id='" + ID

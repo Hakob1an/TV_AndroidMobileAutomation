@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 public final class TestConfig {
 
@@ -240,12 +242,79 @@ public final class TestConfig {
         return System.getProperty("account.purchase", "usernameLogin");
     }
 
+    /**
+     * Login of testUsers.&lt;key&gt;. The same subscriber can have another login on dev (shop2 is 043510169 on prelive,
+     * 0435101 on dev): an entry's optional "devUsername" / "devPassword" are used on dev instead.
+     */
     public static String accountUsername(String key) {
-        return requiredText(requiredNode(requiredNode(SECRETS, "testUsers"), key), "username");
+        return accountField(key, "username");
     }
 
     public static String accountPassword(String key) {
-        return requiredText(requiredNode(requiredNode(SECRETS, "testUsers"), key), "password");
+        return accountField(key, "password");
+    }
+
+    private static String accountField(String key, String field) {
+        JsonNode account = requiredNode(requiredNode(SECRETS, "testUsers"), key);
+        if (isDev()) {
+            String devField = "dev" + Character.toUpperCase(field.charAt(0)) + field.substring(1);
+            String devValue = account.path(devField).asText("");
+            if (!devValue.isBlank()) {
+                return devValue;
+            }
+        }
+        return requiredText(account, field);
+    }
+
+    /** Neither live nor prelive: the dev backend. */
+    public static boolean isDev() {
+        return !isLive() && !isPrelive();
+    }
+
+    /** True when secrets.json testUsers has an entry for key. */
+    /** Every key under secrets.json testUsers. */
+    public static List<String> accountKeys() {
+        List<String> keys = new ArrayList<>();
+        SECRETS.path("testUsers").fieldNames().forEachRemaining(keys::add);
+        return keys;
+    }
+
+    /** True when secrets.json testUsers.key has a non-empty password. */
+    public static boolean hasAccountPassword(String key) {
+        return !SECRETS.path("testUsers").path(key).path("password").asText("").isBlank();
+    }
+
+    public static boolean hasAccount(String key) {
+        JsonNode node = SECRETS.path("testUsers").path(key);
+        return !node.isMissingNode() && !node.path("username").asText("").isBlank();
+    }
+
+    /**
+     * Changes the password of testUsers.&lt;key&gt; in memory and in config/secrets.json (git-ignored), so a password
+     * the tests changed is never lost. Logs only the key, never the password.
+     */
+    public static synchronized void updateAccountPassword(String key, String password) {
+        // Write the field this account is read from (devPassword on DEV when it has a dev login), and do the same for
+        // every other account that signs in with the same login, so they never hold a stale password.
+        String login = accountUsername(key);
+        JsonNode users = requiredNode(SECRETS, "testUsers");
+        List<String> updated = new ArrayList<>();
+        users.fieldNames().forEachRemaining(k -> {
+            JsonNode account = users.get(k);
+            if (k.equals(key) || login.equals(accountField(k, "username"))) {
+                boolean dev = isDev() && !account.path("devUsername").asText("").isBlank();
+                ((com.fasterxml.jackson.databind.node.ObjectNode) account).put(dev ? "devPassword" : "password", password);
+                updated.add(k);
+            }
+        });
+        try {
+            new ObjectMapper().writerWithDefaultPrettyPrinter()
+                    .writeValue(Path.of("config", "secrets.json").toFile(), SECRETS);
+        } catch (IOException e) {
+            throw new IllegalStateException("Could not save the new password of testUsers." + key + " to secrets.json", e);
+        }
+        org.slf4j.LoggerFactory.getLogger(TestConfig.class)
+                .warn("secrets.json: password of testUsers.{} updated", updated);
     }
 
     /** Username of the default account (see defaultAccountKey()). */

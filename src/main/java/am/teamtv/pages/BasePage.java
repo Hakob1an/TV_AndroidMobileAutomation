@@ -86,6 +86,11 @@ public abstract class BasePage {
         tap(locator);
     }
 
+    /** A finger tap at screen coordinates (see {@link Gestures#tap}). */
+    protected void tapAt(int x, int y) {
+        Gestures.tap(driver, x, y);
+    }
+
     public void tapBack() {
         tap(backButton);
     }

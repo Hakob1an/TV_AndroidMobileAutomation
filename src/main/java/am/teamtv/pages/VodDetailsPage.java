@@ -52,7 +52,7 @@ public class VodDetailsPage extends BasePage {
     private final By fullPlayer = AppiumBy.id(ID + "fullVodFrame");
     /**
      * "Payment" bottom sheet for a movie, cartoon, episode or season (purchaseParent > purchaseContainer; the VOD
-     * filter screen also uses purchaseParent, but has no purchaseContainer). Closed by Back or a tap outside.
+     * filter screen also uses purchaseParent, but has no purchaseContainer). Closed by Back or a swipe down (a tap outside does not close it).
      */
     private final By purchaseDialog = AppiumBy.id(ID + "purchaseContainer");
     private final By purchaseItemTitle = AppiumBy.id(ID + "vodTitle");
@@ -183,21 +183,31 @@ public class VodDetailsPage extends BasePage {
         return isVisibleNow(purchasePayButton) ? driver.findElement(purchasePayButton).getText().trim() : "";
     }
 
-    /** Closes the purchase sheet by tapping above it (outside the dialog). */
-    public void closePurchaseByTappingOutside() {
+    /** Taps above the purchase card (the "outside" area; it does not close the sheet, see swipePurchaseDown). */
+    public void tapOutsidePurchase() {
         org.openqa.selenium.Rectangle sheet = driver.findElement(purchaseDialog).getRect();
         // a finger-like tap (100 ms press) on the dimmed area above the sheet
         int x = sheet.getX() + sheet.getWidth() / 2;
         int y = sheet.getY() / 2;
-        var finger = new org.openqa.selenium.interactions.PointerInput(
-                org.openqa.selenium.interactions.PointerInput.Kind.TOUCH, "finger");
-        var tap = new org.openqa.selenium.interactions.Sequence(finger, 1)
-                .addAction(finger.createPointerMove(java.time.Duration.ZERO,
-                        org.openqa.selenium.interactions.PointerInput.Origin.viewport(), x, y))
-                .addAction(finger.createPointerDown(org.openqa.selenium.interactions.PointerInput.MouseButton.LEFT.asArg()))
-                .addAction(new org.openqa.selenium.interactions.Pause(finger, java.time.Duration.ofMillis(100)))
-                .addAction(finger.createPointerUp(org.openqa.selenium.interactions.PointerInput.MouseButton.LEFT.asArg()));
-        driver.perform(java.util.List.of(tap));
+        tapAt(x, y);
+    }
+
+    /**
+     * Swipes the purchase sheet down from its title band; true if it closed within 5 s. (The sheet's own frame fills
+     * the screen above the card, so a tap "outside" lands on the sheet and does not close it, as in the Shop.)
+     */
+    public boolean swipePurchaseDown() {
+        org.openqa.selenium.Rectangle r = driver.findElement(purchaseDialog).getRect();
+        driver.executeScript("mobile: swipeGesture", java.util.Map.of(
+                "left", r.getX() + 50, "top", r.getY() + 20, "width", r.getWidth() - 100, "height", r.getHeight() / 2,
+                "direction", "down", "percent", 0.9, "speed", 2500));
+        try {
+            new org.openqa.selenium.support.ui.WebDriverWait(driver, java.time.Duration.ofSeconds(5))
+                    .until(d -> d.findElements(purchaseDialog).isEmpty());
+            return true;
+        } catch (org.openqa.selenium.TimeoutException e) {
+            return false;
+        }
     }
 
     //==================== TRAILER ====================

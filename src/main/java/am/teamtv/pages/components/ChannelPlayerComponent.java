@@ -1,5 +1,6 @@
 package am.teamtv.pages.components;
 
+import am.teamtv.pages.Gestures;
 import am.teamtv.pages.LoginPage;
 import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
@@ -129,15 +130,7 @@ public class ChannelPlayerComponent {
 
     /** A single touch: finger down at (x, y), held 100 ms, then up (as a person taps, unlike an instant click). */
     private void fingerTap(int x, int y) {
-        var finger = new org.openqa.selenium.interactions.PointerInput(
-                org.openqa.selenium.interactions.PointerInput.Kind.TOUCH, "finger");
-        var tap = new org.openqa.selenium.interactions.Sequence(finger, 1)
-                .addAction(finger.createPointerMove(Duration.ZERO,
-                        org.openqa.selenium.interactions.PointerInput.Origin.viewport(), x, y))
-                .addAction(finger.createPointerDown(org.openqa.selenium.interactions.PointerInput.MouseButton.LEFT.asArg()))
-                .addAction(new org.openqa.selenium.interactions.Pause(finger, Duration.ofMillis(100)))
-                .addAction(finger.createPointerUp(org.openqa.selenium.interactions.PointerInput.MouseButton.LEFT.asArg()));
-        driver.perform(java.util.List.of(tap));
+        Gestures.tap(driver, x, y);
     }
 
     /** Player bounds once they have not changed for 3 reads 500 ms apart (gives up after 10 s, returning the last). */
@@ -364,11 +357,21 @@ public class ChannelPlayerComponent {
     }
 
     public void attemptSeekBackward() {
-        ensureControlsVisible();
-
-        WebElement bar = wait.until(
-                ExpectedConditions.visibilityOfElementLocated(seekbar)
-        );
+        // The controls fade after a few seconds and do not come back by themselves: if they fade between showing
+        // them and finding the seek bar, show them again (same pattern as readControlText).
+        WebElement bar = null;
+        for (int attempt = 1; bar == null; attempt++) {
+            ensureControlsVisible();
+            try {
+                bar = new WebDriverWait(driver, Duration.ofSeconds(3))
+                        .until(ExpectedConditions.visibilityOfElementLocated(seekbar));
+            } catch (org.openqa.selenium.TimeoutException e) {
+                if (attempt == 3) {
+                    throw e;
+                }
+                LOG.info("Seek bar not visible (controls faded?), showing the controls again");
+            }
+        }
 
         Rectangle rect = bar.getRect();
 

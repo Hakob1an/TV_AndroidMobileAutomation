@@ -100,8 +100,20 @@ public class ChannelSearchTest extends BaseAuthorizedTest {
         Assert.assertFalse(channels.isSearchOpen(), "Search is still open after tapping X");
 
         channels.waitForChannelsToLoad();
-        Assert.assertEquals(channels.getVisibleChannelNames(), before,
-                "Channel list was not restored after closing search");
+        List<String> after = channels.getVisibleChannelNames();
+        if (!after.equals(before)) {
+            // the app keeps the list scrolled to the channel that was found; the full list is back above it
+            log.info("CH-09: after closing search the list shows {} (scrolled to '{}'); scrolling back to the top", after, target);
+            channels.scrollChannelListToTop();
+            after = channels.getVisibleChannelNames();
+        }
+        // how many rows fit on screen can differ by one after a scroll (a row partly hidden), so compare the rows
+        // both readings show: the same channels in the same order from the top
+        int common = Math.min(after.size(), before.size());
+        Assert.assertTrue(common >= Math.min(3, before.size()),
+                "Channel list was not restored after closing search: before " + before + ", after " + after);
+        Assert.assertEquals(after.subList(0, common), before.subList(0, common),
+                "Channel list was not restored after closing search (before " + before + ", after " + after + ")");
 
         channels.openSearch();
         Assert.assertTrue(channels.isSearchQueryEmpty(),

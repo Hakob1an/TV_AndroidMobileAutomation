@@ -49,9 +49,6 @@ public class LoginPage extends BasePage {
     private static final String EMAIL_HINT = "Email";
     private static final String PHONE_HINT = "Phone number";
 
-    private static final String SWITCH_TO_PHONE = "Log in with phone number";
-    private static final String SWITCH_TO_USERNAME = "Log In with username";
-
 
     public LoginPage(AndroidDriver driver) {
         super(driver);
@@ -103,27 +100,25 @@ public class LoginPage extends BasePage {
     }
 
     public boolean isUsernameLoginMode() {
-        return USERNAME_HINT.equals(getLoginIdentifierHint())
-                && SWITCH_TO_PHONE.equals(getSwitchLoginModeText());
+        return isPhoneLoginMode();
     }
 
+    /** Email mode: the field hint is "Email" (the switch button then offers phone or username login). */
     public boolean isEmailLoginMode() {
-        return EMAIL_HINT.equals(getLoginIdentifierHint())
-                && SWITCH_TO_USERNAME.equals(getSwitchLoginModeText());
+        return EMAIL_HINT.equals(getLoginIdentifierHint());
     }
 
     public boolean isPhoneLoginMode() {
-        WebElement identifier = waitForVisible(loginIdentifierField);
-        return PHONE_HINT.equals(identifier.getAttribute("hint"))
-                || PHONE_HINT.equals(identifier.getText());
+        String hint = getLoginIdentifierHint();
+        return PHONE_HINT.equals(hint) || USERNAME_HINT.equals(hint);
     }
 
     public void switchToPhoneLogin() {
-        switchLoginModeUntil(this::isPhoneLoginMode, "phone");
+        switchLoginModeUntil(this::isPhoneLoginMode, "phone/username");
     }
 
     public void switchToUsernameLogin() {
-        switchLoginModeUntil(this::isUsernameLoginMode, "username");
+        switchToPhoneLogin();
     }
 
     public void switchToEmailLogin() {
@@ -131,8 +126,7 @@ public class LoginPage extends BasePage {
     }
 
     /**
-     * The mode button cycles through phone / email / username, and the starting mode differs
-     * (e.g. after logout). Tap it until the wanted mode is shown, at most 3 times.
+     * The two modes are phone/username and email. Either can be selected after logout.
      */
     private void switchLoginModeUntil(java.util.function.BooleanSupplier isWantedMode, String modeName) {
         for (int taps = 0; taps < 3; taps++) {
@@ -215,6 +209,28 @@ public class LoginPage extends BasePage {
 
     public void tapForgotPassword() {
         tap(forgotPasswordButton);
+    }
+
+    public ForgotPasswordPage openForgotPassword() {
+        tapForgotPassword();
+        return new ForgotPasswordPage(driver).waitUntilShown();
+    }
+
+    public String getLoginIdentifier() {
+        return waitForVisible(loginIdentifierField).getText();
+    }
+
+    /** Characters in the password field (it shows one dot per character while masked). */
+    public int getPasswordLength() {
+        WebElement field = waitForVisible(passwordField);
+        String text = field.getText();
+        return text.equals(field.getAttribute("hint")) ? 0 : text.length();
+    }
+
+    /** Password error text right now, "" if none (no wait). */
+    public String getPasswordErrorNow() {
+        return driver.findElements(passwordError).stream()
+                .map(WebElement::getText).filter(t -> !t.isBlank()).findFirst().orElse("");
     }
 
     public void tapRegistration() {

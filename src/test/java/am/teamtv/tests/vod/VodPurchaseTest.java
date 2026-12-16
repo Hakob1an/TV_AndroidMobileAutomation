@@ -79,7 +79,7 @@ public class VodPurchaseTest extends BaseVodTest {
                 "Purchase dialog price '" + priceLine + "' is not the API price " + amount);
     }
 
-    @Test(description = "VOD-013b: 'Buy Season' shows for a priced season not bought yet and opens the Payment sheet with its price; a tap outside closes it;"
+    @Test(description = "VOD-013b: 'Buy Season' shows for a priced season not bought yet and opens the Payment sheet with its price; a tap outside keeps it open, swiping down closes it;"
             + " a season without a price has no 'Buy Season' (episodes only)")
     public void verifyBuySeason() {
         java.util.function.Predicate<VodApi.Series> latin = s -> s.displayName().matches("[\\p{IsLatin}0-9 .,:!?&'’-]+");
@@ -103,9 +103,12 @@ public class VodPurchaseTest extends BaseVodTest {
         assertPrice(priceLine, amount);
         Assert.assertEquals(details.getPayButtonText(), "Pay", "No 'Pay' button in the season purchase dialog");
 
-        details.closePurchaseByTappingOutside();                  // the other way to close it (VOD-013 uses Back)
+        // Same "Payment" sheet as the Shop's Buy sheet: a tap outside does not close it (expected, user 11 Dec),
+        // swiping it down does. VOD-013 closes it with Back.
+        details.tapOutsidePurchase();
         sleep(800);
-        Assert.assertFalse(details.isPurchaseDialogDisplayed(), "Purchase dialog did not close with a tap outside");
+        Assert.assertTrue(details.isPurchaseDialogDisplayed(), "Purchase sheet closed on a tap outside (the Shop's same sheet stays open)");
+        Assert.assertTrue(details.swipePurchaseDown(), "Purchase sheet did not close when swiped down");
         Assert.assertTrue(details.isDisplayed(), "Details screen not shown after closing the purchase dialog");
 
         var free = vodApi().series().stream().filter(latin)

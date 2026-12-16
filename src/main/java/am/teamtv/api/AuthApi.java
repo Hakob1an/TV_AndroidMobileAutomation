@@ -109,6 +109,24 @@ public class AuthApi {
         return json;
     }
 
+    /**
+     * The backend's error for this login, e.g. "Device limit error" or "Invalid user name or password"; null when the
+     * login succeeds. Does not throw for a refused login.
+     */
+    public String loginError(Map<String, Object> loginBody, Map<String, String> headers) {
+        Response response = apiClient.post(LOGIN_ENDPOINT, loginBody, headers);
+        if (response.getStatusCode() != 200) {
+            return "HTTP " + response.getStatusCode();
+        }
+        JsonPath json = response.jsonPath();
+        Integer status = json.getInt("status");
+        if (status != null && status == 0) {
+            return null;
+        }
+        String error = json.getString("error");
+        return error == null || error.isBlank() ? "status " + status : error;
+    }
+
     public ApiSession login(Map<String, Object> loginBody) {
 
         // 1. Start login

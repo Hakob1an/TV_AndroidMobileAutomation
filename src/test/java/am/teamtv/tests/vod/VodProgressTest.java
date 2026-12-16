@@ -147,10 +147,14 @@ public class VodProgressTest extends BaseVodTest {
         player.seekToStart();
         Assert.assertTrue(player.waitForPlaybackToAdvance(seconds(20)), "Playback did not continue after seeking to the start");
         long at = player.getElapsedSeconds();
-        // it keeps playing while the check runs: allow the seconds since the seek, plus 15 s for where the drag lands
+        // it keeps playing while the check runs: allow the seconds since the seek, plus where the drag lands. One pixel
+        // of the seek bar is several seconds of a long film (~7 s for 1 h 45 min), so allow 1% of the duration, at least 15 s
         long played = (System.currentTimeMillis() - seekedAt) / 1000;
-        log.info("VOD-015d [{}]: resumed at {} s, after seeking to the start {} s ({} s since the seek)", section, resumedAt, at, played);
-        Assert.assertTrue(at <= played + 15, "Seeking to the start did not play from the start: " + at + " s, " + played + " s after the seek");
+        long landing = Math.max(15, Math.round(player.getDurationSeconds() * 0.01));
+        log.info("VOD-015d [{}]: resumed at {} s, after seeking to the start {} s ({} s since the seek, {} s allowed for the drag)",
+                section, resumedAt, at, played, landing);
+        Assert.assertTrue(at <= played + landing && at < resumedAt / 2, "Seeking to the start did not play from the start: " + at
+                + " s, " + played + " s after the seek (resumed at " + resumedAt + " s, " + landing + " s allowed for the drag)");
         log.info("VOD-015d [{}] passed on {}", section, p.label());
     }
 

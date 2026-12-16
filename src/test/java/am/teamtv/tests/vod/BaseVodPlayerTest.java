@@ -338,8 +338,17 @@ public abstract class BaseVodPlayerTest extends BaseVodTest {
         log.info("VOD-029 [" + section + "]: at {} s of {} s", now, duration);
         Assert.assertTrue(now >= duration - 2,
                 "Playback did not reach the end within " + timeoutMs / 1000 + " s (stopped at " + now + " of " + duration + " s)");
+        // "Near the end" is up to 2 s before it, and those last seconds still play: let them run out first
+        // (an episode at 3432 of 3434 s was still moving and failed the stop check, then sat at 57:14 / 57:14).
+        long last = Math.max(0, duration - now) * 1000 + 6_000;
+        long until = System.currentTimeMillis() + last;
+        while (now < duration && System.currentTimeMillis() < until) {
+            sleep(1_000);
+            now = player.getElapsedSeconds();
+        }
+        log.info("VOD-029 [" + section + "]: settled at {} s of {} s", now, duration);
         Assert.assertTrue(player.isPlayerDisplayed(), "Player closed at the end (should stay open)");
-        Assert.assertTrue(player.isPlaybackStopped(seconds(4)), "Time still moves after the end");
+        Assert.assertTrue(player.isPlaybackStopped(seconds(4)), "Time still moves after the end (at " + now + " of " + duration + " s)");
 
         // Rule: once more than 95% is watched, the saved progress is cleared (no "watched" mark). Polled for 30 s
         // with the player still open (the app may save on an interval). Recorded, so the restart is still checked.

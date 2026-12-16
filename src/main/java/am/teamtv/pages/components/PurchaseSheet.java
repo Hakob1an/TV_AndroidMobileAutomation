@@ -37,7 +37,8 @@ public class PurchaseSheet extends BasePage {
     private final By secondSubName = AppiumBy.id(ID + "secondSubPriceName");
     private final By payButton = AppiumBy.id(ID + "actionButton");
     /** Single-option sheets (device "Subscribe"): one row vodLayout with price "2500 ֏ / Monthly". */
-    private final By singlePrice = AppiumBy.xpath("//*[@resource-id='" + ID + "vodLayout']//*[@resource-id='" + ID + "price']");
+    private final By singlePrice = AppiumBy.xpath("//*[@resource-id='" + ID + "vodLayout']//*[@resource-id='" + ID + "price']"
+            + " | //*[@resource-id='" + ID + "allInOnePrice']");
     private final By outside = AppiumBy.id(ID + "touch_outside");
 
     /** "7 days / 50 ֏" → days 7, price 50. */
@@ -221,12 +222,23 @@ public class PurchaseSheet extends BasePage {
         return false;
     }
 
+    private static final Pattern PRICE_FIRST = Pattern.compile("([\\d.,\\s]+)\\D*/\\s*(\\d+)\\s*days?");
+
+    /** Parses "7 days / 50 ֏", "1000 ֏ / 30 days" (subscription sheet, prepaid) or "1000 ֏ / Monthly" (= 30 days). */
     private static Option option(String text) {
         Matcher m = OPTION.matcher(text);
-        if (!m.find()) {
-            throw new IllegalStateException("Price option not in the form 'N days / price': '" + text + "'");
+        if (m.find()) {
+            return new Option(Integer.parseInt(m.group(1)), number(m.group(2)), text.trim());
         }
-        return new Option(Integer.parseInt(m.group(1)), number(m.group(2)), text.trim());
+        m = PRICE_FIRST.matcher(text);
+        if (m.find()) {
+            return new Option(Integer.parseInt(m.group(2)), number(m.group(1)), text.trim());
+        }
+        if (text.contains("Monthly")) {
+            return new Option(30, number(text), text.trim());
+        }
+        throw new IllegalStateException("Price option not in a known form ('N days / price', 'price / N days', "
+                + "'price / Monthly'): '" + text + "'");
     }
 
     /** First number in the text, ignoring spaces and commas used as thousand separators. */

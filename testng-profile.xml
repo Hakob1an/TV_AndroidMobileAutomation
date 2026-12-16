@@ -1,0 +1,18 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!--
+  Profile tab of a signed-in user, DEV by default. ProfileTest runs as testUsers.shop2 (change with -Daccount.profile=<key>).
+  PROF-007 really changes that account's password and changes it back; each change is saved to config/secrets.json.
+  DeleteAccountTest DELETES testUsers.deleteAccount and is skipped while that entry is missing.
+-->
+<suite name="Profile" configfailurepolicy="continue">
+    <test name="Profile (signed in)">
+        <classes>
+            <class name="am.teamtv.tests.profile.ProfileTest"/>
+        </classes>
+    </test>
+    <test name="Delete account">
+        <classes>
+            <class name="am.teamtv.tests.profile.DeleteAccountTest"/>
+        </classes>
+    </test>
+</suite>

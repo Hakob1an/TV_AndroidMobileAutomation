@@ -12,6 +12,8 @@ import org.testng.annotations.Test;
 
 import java.text.SimpleDateFormat;
 import java.time.Duration;
+import io.appium.java_client.AppiumBy;
+import org.openqa.selenium.By;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -29,6 +31,9 @@ public abstract class ShopPurchaseCases extends BaseShopTest {
     /** Package SHOP-011 bought last, and the account that bought it, for ShopExpiryTest (null if none). */
     static volatile String boughtPackage;
     static volatile String boughtPackageAccount;
+    /** Channel SHOP-013 left with autorenewal off, and its account, for ShopExpiryTest (SUB-006). */
+    static volatile String offChannel;
+    static volatile String offChannelAccount;
 
     private final Random random = new Random();
     private String boughtChannel;
@@ -62,9 +67,64 @@ public abstract class ShopPurchaseCases extends BaseShopTest {
         // leave it off, so the test account doesn't keep renewing the channel every 5 minutes
         subs.tapAutorenew(boughtChannel);
         waitForRecurring(boughtChannel, false);
+        offChannel = boughtChannel;
+        offChannelAccount = accountKey();
     }
 
-    @Test(priority = 5, description = "SHOP-011a: Buying a package for 7 days: a channel package opens one of its channels, a VOD "
+    @Test(priority = 4, dependsOnMethods = "autorenewToggle",
+            description = "SUB-008: The autorenewal switch keeps its state after leaving the tab and after restarting the app")
+    public void autorenewStatePersists() {
+        SubscriptionsPage subs = openSubscriptions();
+        subs.findRow(boughtChannel);
+        subs.tapAutorenew(boughtChannel);
+        waitForRecurring(boughtChannel, true);
+
+        openShop();
+        subs = openSubscriptions();
+        subs.findRow(boughtChannel);
+        Assert.assertTrue(subs.isAutorenewOn(boughtChannel), "Switch turned on, but off again after leaving the tab");
+
+        driver.terminateApp(APP_PACKAGE);
+        driver.activateApp(APP_PACKAGE);
+        sleep(6_000);
+        subs = openSubscriptions();
+        subs.findRow(boughtChannel);
+        Assert.assertTrue(subs.isAutorenewOn(boughtChannel), "Switch turned on, but off after restarting the app");
+
+        subs.tapAutorenew(boughtChannel);
+        waitForRecurring(boughtChannel, false);
+        subs = openSubscriptions();
+        subs.findRow(boughtChannel);
+        Assert.assertFalse(subs.isAutorenewOn(boughtChannel), "Switch turned off, but on again after reopening the tab");
+    }
+
+    @Test(priority = 4, dependsOnMethods = "buyChannel",
+            description = "SUB-010: Tapping a channel row opens that channel; tapping a package or device row does nothing")
+    public void tapSubscriptionRows() {
+        SubscriptionsPage subs = openSubscriptions();
+        subs.tapRow(boughtChannel);
+        String opened = waitForOpenedChannel();
+        Assert.assertEquals(opened, boughtChannel, "Tapping the channel's row in Subscriptions should open that channel");
+
+        List<ShopApi.Purchase> history = api.purchaseHistory();
+        for (int type : new int[]{PACKAGE_ASSET_TYPE, ShopApi.DEVICE_ASSET_TYPE}) {
+            Optional<ShopApi.Purchase> item = history.stream().filter(p -> p.assetType() == type).findFirst();
+            if (item.isEmpty()) {
+                log.info("No purchase of asset type {} in the history: not tapped", type);
+                continue;
+            }
+            String title = item.get().title();
+            subs = openSubscriptions();
+            subs.tapRow(title);
+            sleep(2_000);
+            Assert.assertTrue(subs.isShownNow(), "Tapping the row of '" + title + "' (asset type " + type + ") left Subscriptions");
+            Assert.assertTrue(driver.findElements(io.appium.java_client.AppiumBy.id("tv.mediastage.beetv:id/purchaseContainer")).isEmpty(),
+                    "Tapping the row of '" + title + "' opened a Buy sheet");
+            log.info("Tapped '{}' (asset type {}): stayed on Subscriptions", title, type);
+        }
+    }
+
+    @Test(priority = 5, description = "SHOP-011a: Buying a package for 7 days: a channel package opens its first channel, a VOD "
             + "package opens VOD > Movies; no autorenewal; in Subscriptions; gone from Packages")
     public void buyPackageFor7Days() {
         String name = buyPackageFor(7, n -> { });
@@ -93,7 +153,8 @@ public abstract class ShopPurchaseCases extends BaseShopTest {
             Assert.assertTrue(subs.isEmptyStateDisplayed(), "No purchases: Subscriptions should show its empty state");
             return;
         }
-        List<SubscriptionsPage.Row> rows = subs.visibleRows();
+        subs.scrollToTop(); // the tab keeps its scroll position between visits
+        List<SubscriptionsPage.Row> rows = subs.fullyVisibleRows();
         log.info("API history {} purchases; screen shows {} rows: {}", history.size(), rows.size(), rows);
         Assert.assertFalse(rows.isEmpty(), "Subscriptions shows no rows, API has " + history.size());
 
@@ -112,6 +173,70 @@ public abstract class ShopPurchaseCases extends BaseShopTest {
             if (!row.period().contains(bought)) {
                 problems.add("'" + row.title() + "' period '" + row.period() + "' lacks purchase date " + bought);
             }
+        }
+        Assert.assertTrue(problems.isEmpty(), "Subscriptions vs purchase history: " + problems);
+    }
+
+    @Test(priority = 6, description = "SUB-001: The whole Subscriptions history matches the API (count, order, name, price, "
+            + "period start and end); expired rows have a disabled switch and no Cancel; Cancel only on active purchases")
+    public void wholeHistoryMatchesApi() {
+        List<ShopApi.Purchase> history = api.purchaseHistory();
+        List<String> active = api.activePurchases().stream().map(ShopApi.Purchase::title).toList();
+        List<SubscriptionsPage.Row> rows = openSubscriptions().allRows();
+        log.info("API history {} purchases ({} active); Subscriptions shows {} rows", history.size(), active.size(), rows.size());
+
+        List<String> problems = new ArrayList<>();
+        if (rows.size() != history.size()) {
+            problems.add("row count " + rows.size() + " vs API " + history.size());
+        }
+        SimpleDateFormat day = new SimpleDateFormat("dd.MM");
+        long longAgo = System.currentTimeMillis() - 15 * 60_000L; // past the server job that drops expired purchases
+        // Purchases made at the same moment (a package bought with its channels, a renewal run) have no fixed order:
+        // the app and the API may list them differently. Such ties are lined up with the screen before comparing.
+        List<ShopApi.Purchase> expected = new ArrayList<>(history);
+        int reordered = 0;
+        for (int i = 0; i < rows.size() && i < expected.size(); i++) {
+            SubscriptionsPage.Row row = rows.get(i);
+            ShopApi.Purchase p = expected.get(i);
+            String where = "row " + (i + 1) + " '" + row.title() + "'";
+            if (!row.title().equals(p.title())) {
+                for (int j = i + 1; j < expected.size(); j++) {
+                    ShopApi.Purchase tie = expected.get(j);
+                    if (Math.abs(tie.purchasedAt() - p.purchasedAt()) > 60_000L) {
+                        break;
+                    }
+                    if (tie.title().equals(row.title())) {
+                        java.util.Collections.rotate(expected.subList(i, j + 1), 1);
+                        p = tie;
+                        reordered++;
+                        break;
+                    }
+                }
+            }
+            if (!row.title().equals(p.title())) {
+                problems.add(where + " vs API '" + p.title() + "'");
+                continue;
+            }
+            if (!samePrice(PurchaseSheet.number(row.price()), p.price())) {
+                problems.add(where + " price '" + row.price() + "' vs API " + p.price());
+            }
+            String[] period = row.period().split("\\s*-\\s*");
+            String from = day.format(new Date(p.purchasedAt()));
+            if (!period[0].startsWith(from)) {
+                problems.add(where + " period '" + row.period() + "' should start " + from);
+            }
+            if (period.length == 2 && !period[1].startsWith(day.format(new Date(p.expiredAt())))) {
+                problems.add(where + " period '" + row.period() + "' should end " + day.format(new Date(p.expiredAt())));
+            }
+            if (p.expiredAt() < longAgo && (row.switchEnabled() || row.hasCancel())) {
+                problems.add(where + " expired " + time(p.expiredAt()) + " but has an enabled switch or Cancel: " + row);
+            }
+            if (row.hasCancel() && !active.contains(row.title())) {
+                problems.add(where + " has Cancel but is not an active purchase");
+            }
+        }
+        if (reordered > 0) {
+            log.info("SUB-001: {} rows bought at the same moment as a neighbour are listed in another order than the API", reordered);
         }
         Assert.assertTrue(problems.isEmpty(), "Subscriptions vs purchase history: " + problems);
     }
@@ -200,10 +325,32 @@ public abstract class ShopPurchaseCases extends BaseShopTest {
         if (free.isEmpty()) {
             throw skip("No TeamTV Max / TV Basic package to subscribe to (offered " + offered.size() + ", owned " + owned + ")");
         }
-        ShopApi.ShopPackage pkg = free.get(random.nextInt(free.size()));
         ShopApi.PackagePrice account = priceInfo();
 
-        am.teamtv.pages.PackageDetailsPage details = openShop().openPackage(pkg.name());
+        // A subscription package has "Subscribe" and no channel list. Some servers sell the same name as an ordinary
+        // channel package (dev: TeamTV Max with "Buy Package" and 131 channels): that one isn't for this case.
+        List<ShopApi.ShopPackage> shuffled = new ArrayList<>(free);
+        java.util.Collections.shuffle(shuffled, random);
+        ShopApi.ShopPackage chosen = null;
+        am.teamtv.pages.PackageDetailsPage details = null;
+        List<String> soldAsChannelPackage = new ArrayList<>();
+        for (ShopApi.ShopPackage candidate : shuffled) {
+            am.teamtv.pages.PackageDetailsPage page = openShop().openPackage(candidate.name());
+            String button = page.buyButtonText();
+            if (page.hasChannelList() && !"Subscribe".equals(button)) {
+                log.info("'{}' is sold here as a channel package (button '{}', channel list shown)", candidate.name(), button);
+                soldAsChannelPackage.add(candidate.name());
+                continue;
+            }
+            chosen = candidate;
+            details = page;
+            break;
+        }
+        if (chosen == null) {
+            throw skip("On this server " + soldAsChannelPackage + " are ordinary channel packages ('Buy Package' with a "
+                    + "channel list), not subscriptions: no subscription package to test");
+        }
+        final ShopApi.ShopPackage pkg = chosen;
         Assert.assertEquals(details.buyButtonText(), "Subscribe", "'" + pkg.name() + "' details button");
         PurchaseSheet sheet = details.openBuySheet();
         PurchaseSheet.Option option = sheet.choose(30);
@@ -213,6 +360,7 @@ public abstract class ShopPurchaseCases extends BaseShopTest {
         sheet.tapPay();
         sheet.waitUntilClosed(30);
         log.info("After Pay: toast '{}'", sheet.getToastTextNow());
+        closeSubscribedDialog();
 
         ShopApi.Purchase bought = waitForActivePurchase(pkg.name());
         assertBalanceDropped(balanceBefore, option.price());
@@ -240,6 +388,10 @@ public abstract class ShopPurchaseCases extends BaseShopTest {
     }
 
     //==================== helpers ====================
+
+    private static final String APP_PACKAGE = "tv.mediastage.beetv";
+    /** assetType of a package purchase in searchPurchases. */
+    private static final int PACKAGE_ASSET_TYPE = 3;
 
     /** TeamTV Max and TV Basic: subscription packages ("Subscribe"); postpaid users cancel them with Cancel. */
     private boolean isSubscriptionPackage(ShopApi.ShopPackage p) {
@@ -384,8 +536,15 @@ public abstract class ShopPurchaseCases extends BaseShopTest {
     private String buyPackageFor(int days, java.util.function.Consumer<String> onPaid) {
         List<String> owned = api.activePurchases().stream().map(ShopApi.Purchase::title).toList();
         List<ShopApi.ShopPackage> candidates = new ArrayList<>();
+        String here = country();
         for (ShopApi.ShopPackage p : api.packages()) {
             if (owned.contains(p.name()) || isSubscriptionPackage(p)) {
+                continue;
+            }
+            // after Pay the app opens the package's first channel: a channel package with no channel in the user's
+            // country gives nothing to open or compare, so it isn't picked
+            if (!p.isVod() && api.packageChannels(p.id()).stream().noneMatch(c -> c.listedIn(here))) {
+                log.info("Not picking package '{}': no channel of it is listed in {}", p.name(), here);
                 continue;
             }
             ShopApi.PackagePrice price = api.packagePrice(p);
@@ -413,10 +572,11 @@ public abstract class ShopPurchaseCases extends BaseShopTest {
 
         if (channelPackage) {
             String opened = waitForOpenedChannel();
-            List<String> packageChannels = api.packageChannels(pkg.id()).stream().map(ShopApi.ShopChannel::name).toList();
-            log.info("After buying '{}' the app opened channel '{}'", pkg.name(), opened);
-            Assert.assertTrue(packageChannels.contains(opened),
-                    "After buying a channel package the app should open one of its channels; opened '" + opened + "'");
+            String country = country();
+            String first = api.packageChannels(pkg.id()).stream().filter(c -> c.listedIn(country))
+                    .map(ShopApi.ShopChannel::name).findFirst().orElse(null);
+            log.info("After buying '{}' the app opened channel '{}' (package's first channel '{}')", pkg.name(), opened, first);
+            Assert.assertEquals(opened, first, "After buying a channel package the app should open its first channel");
         } else {
             String section = waitForVodSection();
             log.info("After buying '{}' the app opened VOD section '{}'", pkg.name(), section);
@@ -536,6 +696,31 @@ public abstract class ShopPurchaseCases extends BaseShopTest {
 
     static String time(long epochMs) {
         return new SimpleDateFormat("dd.MM HH:mm:ss").format(new Date(epochMs));
+    }
+
+
+    /** After subscribing to TeamTV Max / TV Basic the app shows "You have subscribed to the package" with "Start watching". */
+    private void closeSubscribedDialog() {
+        By ok = AppiumBy.id(ID + "actionOk");
+        long end = System.currentTimeMillis() + 10_000;
+        while (System.currentTimeMillis() < end && driver.findElements(ok).isEmpty()) {
+            sleep(500);
+        }
+        if (driver.findElements(ok).isEmpty()) {
+            log.info("No 'You have subscribed' dialog after Pay");
+            return;
+        }
+        String title = textOrEmpty(AppiumBy.id(ID + "titleTV"));
+        log.info("After Pay dialog: '{}' / '{}', button '{}'", title, textOrEmpty(AppiumBy.id(ID + "description")),
+                textOrEmpty(ok));
+        Assert.assertEquals(title, "You have subscribed to the package", "Dialog after subscribing");
+        driver.findElement(ok).click();
+        sleep(2000);
+    }
+
+    private String textOrEmpty(By by) {
+        List<org.openqa.selenium.WebElement> e = driver.findElements(by);
+        return e.isEmpty() ? "" : e.get(0).getText();
     }
 
 }

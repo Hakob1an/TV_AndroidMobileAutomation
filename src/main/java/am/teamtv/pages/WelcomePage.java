@@ -5,6 +5,8 @@ import io.appium.java_client.android.AndroidDriver;
 
 import org.openqa.selenium.By;
 
+import java.util.List;
+
 public class WelcomePage extends BasePage {
 
     private final By loginButton =
@@ -24,8 +26,6 @@ public class WelcomePage extends BasePage {
 
     private final By englishLanguage =
             AppiumBy.id("tv.mediastage.beetv:id/lang3");
-    private final By languageMenuButton =
-            AppiumBy.id("tv.mediastage.beetv:id/lang1");
 
 
     public WelcomePage(AndroidDriver driver) {
@@ -83,20 +83,38 @@ public class WelcomePage extends BasePage {
     }
 
     //checks if english is already selected. If not, selects it
+    /**
+     * The Welcome language picker shows only the current language (lang1 ՀԱՅ, lang2 РУС or lang3 ENG) until it is
+     * tapped; then all three are shown. No option is marked selected, so the current one is the only one shown.
+     */
     public void selectEnglishLanguage() {
-
         if (isEnglishLanguageSelected()) {
             return;
         }
-
-        tap(languageMenuButton);
-
+        if (shownLanguages() == 1) {
+            tap(firstShownLanguage()); // expand the picker
+        }
+        wait.until(d -> shownLanguages() == 3);
         tap(englishLanguage);
-
         wait.until(d -> isEnglishLanguageSelected());
     }
 
     public boolean isEnglishLanguageSelected() {
-        return waitForVisible(englishLanguage).isSelected();
+        return shownLanguages() == 1 && !driver.findElements(englishLanguage).isEmpty();
+    }
+
+    private int shownLanguages() {
+        return driver.findElements(armenianLanguage).size()
+                + driver.findElements(russianLanguage).size()
+                + driver.findElements(englishLanguage).size();
+    }
+
+    private By firstShownLanguage() {
+        for (By language : List.of(armenianLanguage, russianLanguage, englishLanguage)) {
+            if (!driver.findElements(language).isEmpty()) {
+                return language;
+            }
+        }
+        throw new IllegalStateException("No language shown on the Welcome screen");
     }
 }

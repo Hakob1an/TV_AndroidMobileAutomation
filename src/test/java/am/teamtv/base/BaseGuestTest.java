@@ -147,7 +147,15 @@ public abstract class BaseGuestTest extends BaseTest {
         int limit = Math.min(maxAttempts, channels.getVisibleChannelCount());
         List<String> attempts = new java.util.ArrayList<>();
 
-        for (int index = 0; index < limit; index++) {
+        // rows whose channel did not play earlier in this run are tried last
+        List<Integer> order = new java.util.ArrayList<>();
+        List<Integer> later = new java.util.ArrayList<>();
+        for (int i = 0; i < limit; i++) {
+            (UnplayableChannels.contains(channels.getChannelName(i)) ? later : order).add(i);
+        }
+        order.addAll(later);
+
+        for (int index : order) {
             Assert.assertTrue(
                     channels.getVisibleChannelCount() > index,
                     "Channel list changed while selecting the next candidate"
@@ -172,6 +180,7 @@ public abstract class BaseGuestTest extends BaseTest {
                 }
 
                 attempts.add(name + ": playback did not advance");
+                UnplayableChannels.add(name);
             } catch (RuntimeException | AssertionError e) {
                 failure = e;
                 throw e;

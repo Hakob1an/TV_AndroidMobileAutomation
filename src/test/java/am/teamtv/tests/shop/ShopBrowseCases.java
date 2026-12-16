@@ -152,20 +152,33 @@ public abstract class ShopBrowseCases extends BaseShopTest {
     @Test(priority = 9, description = "SHOP-009: Package details match the API: name, channel count for the country, channels; tapping a channel does nothing")
     public void packageDetails() {
         List<ShopApi.ShopPackage> packages = channelPackages();
+        // Skip the CMS's empty test packages (e.g. 'tetsinggggg': no channels, no description) when real ones exist.
+        List<ShopApi.ShopPackage> real = packages.stream().filter(p -> !api.packageChannels(p.id()).isEmpty()).toList();
+        if (!real.isEmpty() && real.size() < packages.size()) {
+            log.info("Not picking packages without channels: {}", packages.stream()
+                    .filter(p -> !real.contains(p)).map(ShopApi.ShopPackage::name).toList());
+            packages = real;
+        }
         ShopApi.ShopPackage pkg = packages.get(random.nextInt(packages.size()));
         List<ShopApi.ShopChannel> all = api.packageChannels(pkg.id());
         String country = country();
         // the count message counts channels by country only: ONLY_FIXED is not a country, so those never count
         List<ShopApi.ShopChannel> availableChannels = all.stream().filter(c -> c.availableIn(country)).toList();
         // a package can hold two streams with the same name (Movies: Киномикс twice): count channels, compare names
-        // the channel list itself also shows ONLY_FIXED channels; only other countries' channels are left out
-        List<String> available = distinct(all.stream().filter(c -> c.listedIn(country)).map(ShopApi.ShopChannel::name).toList());
+        // the channel list shows every channel of the package (other countries' and ONLY_FIXED too);
+        // only the count message is by country
+        List<String> available = distinct(all.stream().map(ShopApi.ShopChannel::name).toList());
         log.info("Package '{}' (id {}): {} channels, {} available in {}", pkg.name(), pkg.id(), all.size(),
                 availableChannels.size(), country);
 
         PackageDetailsPage details = openShop().openPackage(pkg.name());
         Assert.assertEquals(details.getPackageName().trim(), pkg.name(), "Package name on details");
-        Assert.assertFalse(details.description().isEmpty(), "Package description is empty");
+        // The description comes from the CMS (packageDescription); some packages have none (e.g. Sport on dev).
+        String shownDescription = details.description();
+        log.info("Description: API {} characters, app {} characters", pkg.description().length(), shownDescription.length());
+        if (!pkg.description().isEmpty()) {
+            Assert.assertFalse(shownDescription.isEmpty(), "The API has a description for '" + pkg.name() + "' but the app shows none");
+        }
 
         if (!details.hasChannelList()) {
             // subscription package (e.g. TeamTV Max mobile): "Subscribe" and a price line, no channel list
@@ -191,9 +204,14 @@ public abstract class ShopBrowseCases extends BaseShopTest {
             Assert.assertTrue(count < 0 || count == all.size(), "Count message '" + details.countMessage() + "' vs " + all.size());
         }
 
-        List<String> shown = details.channelNames();
-        Assert.assertEquals(new LinkedHashSet<>(shown), new LinkedHashSet<>(available),
-                "Channels on package details vs packageChannels/" + pkg.id() + " listed in " + country + " (ONLY_FIXED included)");
+        Set<String> shown = new LinkedHashSet<>(details.channelNames().stream().map(String::trim).toList());
+        Set<String> expected = new LinkedHashSet<>(available.stream().map(String::trim).toList());
+        Set<String> extra = new LinkedHashSet<>(shown);
+        extra.removeAll(expected);
+        Set<String> missing = new LinkedHashSet<>(expected);
+        missing.removeAll(shown);
+        Assert.assertTrue(extra.isEmpty() && missing.isEmpty(), "Channels on package details vs packageChannels/" + pkg.id()
+                + ": shown but not expected " + extra + "; expected but not shown " + missing);
 
         String tapped = details.tapFirstVisibleChannel();
         sleep(1_500);

@@ -4,6 +4,7 @@ import io.appium.java_client.AppiumBy;
 import io.appium.java_client.android.AndroidDriver;
 
 import org.openqa.selenium.By;
+import org.openqa.selenium.Rectangle;
 import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -469,8 +470,8 @@ public class ProfilePage extends BasePage {
         // Do not assume the old selected row is visible immediately.
         WebDriverWait clearWait = new WebDriverWait(driver, Duration.ofSeconds(15));
         clearWait.ignoring(StaleElementReferenceException.class);
-        clearWait.until(d -> d.findElement(countrySearch).getText().isBlank()
-                && d.findElement(countryList).findElements(countryTitles).size() > 1);
+        // An empty field reports its hint ("Search...") as text, so only the list size shows the search is cleared.
+        clearWait.until(d -> d.findElement(countryList).findElements(countryTitles).size() > 1);
     }
 
     private String xpathLiteral(String text) {
@@ -502,11 +503,17 @@ public class ProfilePage extends BasePage {
 
     public LoginPage openGuestLogin() {
         // A hidden copy of btnLogIn may belong to another screen in the hierarchy.
-        wait.until(ExpectedConditions.refreshed(d ->
+        WebElement button = wait.until(ExpectedConditions.refreshed(d ->
                 d.findElements(loginButton).stream()
-                        .filter(button -> button.isDisplayed() && button.isEnabled())
+                        .filter(b -> b.isDisplayed() && b.isEnabled())
                         .findFirst().orElse(null)
-        )).click();
+        ));
+        // The button is one line, "Do you already have an account? Log In": only the "Log In" words at its end
+        // open the Login screen, so tap there rather than in the middle.
+        Rectangle r = button.getRect();
+        int x = r.getX() + r.getWidth() - Math.max(10, r.getWidth() / 12);
+        int y = r.getY() + r.getHeight() / 2;
+        tapAt(x, y);
         return new LoginPage(driver);
     }
 
@@ -550,6 +557,97 @@ public class ProfilePage extends BasePage {
         return Boolean.parseBoolean(
                 tab.getAttribute("selected")
         );
+    }
+
+    // ==================== Signed-in rows ====================
+
+    private final By username = AppiumBy.id(APP_ID + "loginInfoTV");
+    private final By profileTitle = AppiumBy.id(APP_ID + "titleMain");
+    private final By notificationsList = AppiumBy.id(APP_ID + "notificationsRV");
+
+    /** Row ids of the signed-in Profile (resource ids of the tappable rows). */
+    public static final List<String> SIGNED_IN_ROWS = List.of("select_lang_layout", "changeRegionLayout", "changePassLayout",
+            "connectedDevicesLayout", "termsOfServiceLayout", "privacyPolicyLayout", "deleteAccountLayout", "signoutButton");
+
+    public String getUsername() {
+        return waitForVisible(username).getText().trim();
+    }
+
+    /** The screen title in the toolbar ("Profile" in English). */
+    public String getTitle() {
+        return waitForVisible(profileTitle).getText().trim();
+    }
+
+    /** Scrolls the Profile settings until the row with this resource id is shown; false if there is none. */
+    public boolean scrollToRow(String rowId) {
+        openProfile();
+        try {
+            driver.findElement(AppiumBy.androidUIAutomator("new UiScrollable(new UiSelector()"
+                    + ".className(\"android.widget.ScrollView\")).scrollIntoView(new UiSelector()"
+                    + ".resourceId(\"" + APP_ID + rowId + "\"))"));
+        } catch (org.openqa.selenium.NoSuchElementException e) {
+            return false;
+        }
+        return isVisibleNow(AppiumBy.id(APP_ID + rowId));
+    }
+
+    private void openRow(String rowId) {
+        if (!scrollToRow(rowId)) {
+            throw new AssertionError("Profile has no row '" + rowId + "'");
+        }
+        tap(AppiumBy.id(APP_ID + rowId));
+    }
+
+    public ChangePasswordPage openChangePassword() {
+        openRow("changePassLayout");
+        return new ChangePasswordPage(driver).waitUntilShown();
+    }
+
+    public ConnectedDevicesPage openConnectedDevices() {
+        openRow("connectedDevicesLayout");
+        return new ConnectedDevicesPage(driver).waitUntilShown();
+    }
+
+    public DeleteAccountPage openDeleteAccount() {
+        openRow("deleteAccountLayout");
+        return new DeleteAccountPage(driver).waitUntilShown();
+    }
+
+    /** Taps Terms &amp; Conditions (opens outside the app: a PDF download in the browser). */
+    public void tapTerms() {
+        openRow("termsOfServiceLayout");
+    }
+
+    /** Taps Privacy policy (opens telecomarmenia.am in the browser). */
+    public void tapPrivacy() {
+        openRow("privacyPolicyLayout");
+    }
+
+    /** Notifications shown now on the Notifications tab, as "title | date". */
+    public List<String> visibleNotifications() {
+        waitForVisible(notificationsList);
+        List<String> out = new ArrayList<>();
+        for (WebElement item : driver.findElements(AppiumBy.xpath("//*[@resource-id='" + APP_ID + "notificationsRV']/*"))) {
+            List<WebElement> t = item.findElements(AppiumBy.id(APP_ID + "titleTV"));
+            List<WebElement> d = item.findElements(AppiumBy.id(APP_ID + "dateTV"));
+            if (!t.isEmpty()) {
+                out.add(t.get(0).getText().trim() + " | " + (d.isEmpty() ? "" : d.get(0).getText().trim()));
+            }
+        }
+        return out;
+    }
+
+    public boolean isNotificationsListShown() {
+        return isVisibleNow(notificationsList);
+    }
+
+    public void openProfileSettingsTab() {
+        tap(profileSettingsTab);
+        waitForVisible(languageSetting);
+    }
+
+    public boolean isLogInOrSignUpShown() {
+        return isVisibleNow(loginButton) || isVisibleNow(signUpButton);
     }
 
     // ==================== Logout ====================

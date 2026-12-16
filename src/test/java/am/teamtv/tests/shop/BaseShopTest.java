@@ -19,7 +19,7 @@ import org.testng.annotations.BeforeClass;
 import java.util.List;
 
 /**
- * Shop tests (prelive, run with -Denv=prelive). Each class runs as one account from secrets.json testUsers, chosen by
+ * Shop tests (DEV by default). Each class runs as one account from secrets.json testUsers, chosen by
  * {@link #accountKey()}; the base signs the app in to it (logout/login when needed) and logs in to the API as the
  * same account, so screens are compared with what the server says for that account.
  *
@@ -33,14 +33,6 @@ public abstract class BaseShopTest extends BaseAuthorizedTest {
     private static final By PURCHASE_SHEET = AppiumBy.id(ID + "purchaseContainer");
 
     protected ShopApi api;
-
-    // The Shop tests run against prelive. Set before any API call, so a run from the IDE without -Denv=prelive works;
-    // an explicit -Denv=... still wins.
-    static {
-        if (System.getProperty("env", "").isBlank()) {
-            System.setProperty("env", "prelive");
-        }
-    }
 
     /** secrets.json testUsers key this class runs as. */
     protected abstract String accountKey();
@@ -57,11 +49,26 @@ public abstract class BaseShopTest extends BaseAuthorizedTest {
 
     @BeforeClass(alwaysRun = true)
     public void shopApi() {
-        if (!TestConfig.isPrelive()) {
-            log.warn("Shop tests are written for prelive; this run uses {}", TestConfig.apiBaseUrl());
-        }
         log.info("Shop tests: API {}, account key '{}'", TestConfig.apiBaseUrl(), accountKey());
-        api = new ShopApi(SharedApiLogin.sessionFor(accountKey()));
+        try {
+            api = new ShopApi(SharedApiLogin.sessionFor(accountKey()));
+        } catch (IllegalStateException e) {
+            // Ask the API why (a refused login issues no token, so this cancels no other session). These are account
+            // problems, not test or app problems: skip the class with the reason instead of failing every test.
+            String error = new am.teamtv.api.AuthApi().loginError(
+                    am.teamtv.api.AuthApi.mobileLoginBody(accountUsername(), accountPassword()),
+                    am.teamtv.api.AuthApi.MOBILE_LOGIN_HEADERS);
+            String who = "testUsers." + accountKey() + " (" + accountUsername().substring(0, 3) + "****)";
+            if ("Invalid user name or password".equals(error)) {
+                throw new SkipException(who + " has no working login on " + TestConfig.apiBaseUrl()
+                        + ": add its devUsername/devPassword to secrets.json");
+            }
+            if ("Device limit error".equals(error)) {
+                throw new SkipException(who + " is at its device limit on " + TestConfig.apiBaseUrl()
+                        + " with both test device IDs: free one of its devices (Profile → Connected devices)");
+            }
+            throw e;
+        }
     }
 
     /** Country the server detected at login (e.g. AM), for package channel counts. */
@@ -125,7 +132,12 @@ public abstract class BaseShopTest extends BaseAuthorizedTest {
             throw skip("The Shop offers this account no channels (all are in its tariff)");
         }
         for (int attempt = 1; ; attempt++) {
-            String name = openShop().openRandomAvailableChannel().trim();
+            am.teamtv.pages.ShopPage shop = openShop();
+            sleep(1_500);
+            if (shop.isNoChannelsMessageShown()) {
+                emptyShopChannels();
+            }
+            String name = shop.openRandomAvailableChannel().trim();
             try {
                 new org.openqa.selenium.support.ui.WebDriverWait(driver, java.time.Duration.ofSeconds(8), java.time.Duration.ofMillis(400))
                         .until(d -> !d.findElements(PURCHASE_SHEET).isEmpty());
@@ -138,6 +150,25 @@ public abstract class BaseShopTest extends BaseAuthorizedTest {
                 }
             }
         }
+    }
+
+    /**
+     * The Channels tab says "There are no channels available for purchase". Correct if none of the API's Shop
+     * channels is offered in the user's country (skip); otherwise the app hides channels the API offers (fail).
+     */
+    private void emptyShopChannels() {
+        String country = country();
+        List<ShopApi.ShopChannel> offered = api.channels();
+        List<String> here = offered.stream().filter(c -> c.availableIn(country)).map(ShopApi.ShopChannel::name).toList();
+        log.info("Shop shows no channels; API offers {} channels, {} of them in {}: {}",
+                offered.size(), here.size(), country, here);
+        if (here.isEmpty()) {
+            throw skip("The Shop has no channel for sale in " + country + " for this account (API: "
+                    + offered.size() + " channels, all limited to other countries)");
+        }
+        saveShopDump("shop-no-channels");
+        throw new AssertionError("Shop says 'There are no channels available for purchase', but the API offers "
+                + here.size() + " channels in " + country + ": " + here);
     }
 
     protected void closeSheetIfOpen() {

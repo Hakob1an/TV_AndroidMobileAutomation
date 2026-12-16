@@ -2,6 +2,7 @@
 package am.teamtv.tests.connection_checks;
 
 import am.teamtv.api.ApiClient;
+import am.teamtv.config.TestConfig;
 import am.teamtv.api.AuthApi;
 import am.teamtv.models.ApiSession;
 
@@ -33,8 +34,8 @@ public class ApiConnectionTest {
 
         loginBody.put("deviceInfo", deviceInfo);
         loginBody.put("locale", "hy_AM");
-        loginBody.put("userName", "043152222");
-        loginBody.put("password", "111111");
+        loginBody.put("userName", TestConfig.testUsername());
+        loginBody.put("password", TestConfig.testPassword());
         loginBody.put("servicePointId", 0);
         loginBody.put("epgVersion", null);
 

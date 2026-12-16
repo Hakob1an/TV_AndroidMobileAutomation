@@ -47,7 +47,8 @@ public class ShopApi {
     }
 
     /** A package offered in the Shop. */
-    public record ShopPackage(long id, String name, Double price, Double shortPrice, String content) {
+    /** description: packageDescription from the CMS, "" when it has none. */
+    public record ShopPackage(long id, String name, Double price, Double shortPrice, String content, String description) {
         public boolean isVod() {
             return "vod".equalsIgnoreCase(content);
         }
@@ -110,7 +111,8 @@ public class ShopApi {
         for (Map<String, Object> p : (List<Map<String, Object>>) (List<?>) ok("packages",
                 apiClient.get(BASE + "/shop/packages?vodSupport=true")).getList("result")) {
             out.add(new ShopPackage(((Number) p.get("id")).longValue(), VodApi.clean(String.valueOf(p.get("name"))),
-                    num(p.get("price")), num(p.get("shortPrice")), (String) p.get("content")));
+                    num(p.get("price")), num(p.get("shortPrice")), (String) p.get("content"),
+                    p.get("packageDescription") == null ? "" : String.valueOf(p.get("packageDescription")).trim()));
         }
         return out;
     }

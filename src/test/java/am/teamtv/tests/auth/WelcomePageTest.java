@@ -21,7 +21,7 @@ public class WelcomePageTest extends BaseTest {
     private static final Logger log =
             LoggerFactory.getLogger(WelcomePageTest.class);
 
-    @Test(description = "WEL-001: Verify Welcome screen UI")
+    @Test(priority = 1, description = "WEL-001: Verify Welcome screen UI")
     public void verifyWelcomeScreenUI() {
 
         WelcomePage welcomePage = new WelcomePage(
@@ -48,7 +48,7 @@ public class WelcomePageTest extends BaseTest {
         log.info("Welcome screen UI verified successfully");
     }
 
-    @Test(description = "WEL-002: Verify Login navigation")
+    @Test(priority = 2, description = "WEL-002: Verify Login navigation")
     public void verifyLoginNavigation() {
 
         AndroidDriver driver = DriverManager.getDriver();
@@ -69,10 +69,12 @@ public class WelcomePageTest extends BaseTest {
                 "Login page did not open"
         );
 
+        loginPage.returnFromLogin();
+        Assert.assertTrue(welcomePage.isWelcomePageDisplayed());
         log.info("Login navigation verified successfully");
     }
 
-    @Test(description = "WEL-003: Verify Registration navigation")
+    @Test(priority = 3, description = "WEL-003: Verify Registration navigation")
     public void verifyRegistrationNavigation() {
 
         AndroidDriver driver = DriverManager.getDriver();
@@ -96,10 +98,12 @@ public class WelcomePageTest extends BaseTest {
                 "Registration page did not open"
         );
 
+        registrationPage.tapBack();
+        Assert.assertTrue(welcomePage.isWelcomePageDisplayed());
         log.info("Registration navigation verified successfully");
     }
 
-    @Test(description = "WEL-004: Verify Skip navigation")
+    @Test(priority = 4, description = "WEL-004: Verify Skip navigation")
     public void verifySkipNavigation() {
 
         AndroidDriver driver = DriverManager.getDriver();

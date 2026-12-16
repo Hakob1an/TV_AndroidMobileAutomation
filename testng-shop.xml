@@ -1,14 +1,14 @@
 <!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
 
 <!--
-  Shop tab, signed in. Run against prelive (the Shop tests default to it; -Denv=... overrides).
+  Shop tab, signed in. DEV by default.
   Each account type runs the same cases; expectations follow the account (secrets.json testUsers keys):
   - shop2       043510169  prepaid, 0 balance, MOBILE  - browse only: balance row, "Not enough funds" toasts
   - shopPrepaid 043882070  prepaid with money, MOBILE  - buys: balance drops by each price; no devices
   - shop        043620189  postpaid, MOBILE            - browse + buys: no balance, no devices
   - shopFixed   041989201  postpaid, FIXED             - browse + buys: no balance, devices, ONLY_FIXED channels
   Not covered yet: prepaid FIXED (no account). Tariffs tab: left out, its logic is changing.
-  Purchases are real (test accounts); on prelive 7 and 30 days last 5 minutes. 30-day items are switched to
+  Purchases are real (test accounts); on DEV 7 and 30 days last 5 minutes. 30-day items are switched to
   no autorenewal after the checks. Order keeps account switches (logout/login) to a minimum.
   ShopExpiryTest waits for the last 7-day package (5 min) and the server job (every 5-10 min): up to ~16 min.
 -->

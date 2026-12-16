@@ -167,6 +167,11 @@ public class ChannelsPage extends BasePage {
     }
 
     /** Scrolls the active channel list down by about one screen. */
+    /** Scrolls the current list (All or My channels) back to its first rows. */
+    public void scrollChannelListToTop() {
+        scrollListToTop(getActiveListLocator());
+    }
+
     public void scrollChannelListDown() {
         WebElement list = driver.findElement(AppiumBy.xpath(
                 "//*[@resource-id='tv.mediastage.beetv:id/"
@@ -233,6 +238,7 @@ public class ChannelsPage extends BasePage {
 
     public void selectList(ChannelList list) {
         By tab = list == ChannelList.ALL ? allTab : myListTab;
+        revealListTabs(tab);
 
         if (!Boolean.parseBoolean(
                 driver.findElement(tab).getAttribute("selected")
@@ -255,6 +261,26 @@ public class ChannelsPage extends BasePage {
         );
     }
 
+    /**
+     * The All / My channels tabs can be missing for a moment (the screen still settling after setup) or
+     * scrolled out with the list. Waits for the tab, scrolling the current list back to the top once.
+     */
+    private void revealListTabs(By tab) {
+        org.openqa.selenium.support.ui.WebDriverWait shortWait =
+                new org.openqa.selenium.support.ui.WebDriverWait(driver, java.time.Duration.ofSeconds(5));
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                shortWait.until(ExpectedConditions.visibilityOfElementLocated(tab));
+                return;
+            } catch (org.openqa.selenium.TimeoutException e) {
+                if (attempt == 0 && !driver.findElements(getActiveListLocator()).isEmpty()) {
+                    scrollListToTop(getActiveListLocator());
+                }
+            }
+        }
+        waitForVisible(tab);   // last try with the normal wait; fails with the usual message
+    }
+
     public void openAllChannels() {
         selectList(ChannelList.ALL);
     }
@@ -272,11 +298,23 @@ public class ChannelsPage extends BasePage {
                     )
             );
 
-            return isDisplayed(getActiveListLocator());
+            if (isDisplayed(getActiveListLocator())) {
+                return true;
+            }
+            // an account may have no channels at all: the TV Channels screen is still the right screen, with its
+            // list area (channelsParentFrame / favoriteFrameContainer) but no rows
+            return !driver.findElements(AppiumBy.id("tv.mediastage.beetv:id/"
+                    + (selectedList == ChannelList.ALL ? "channelsParentFrame" : "favoriteFrameContainer"))).isEmpty()
+                    || !driver.findElements(allTab).isEmpty();
 
         } catch (org.openqa.selenium.TimeoutException e) {
             return false;
         }
+    }
+
+    /** True when the current list shows no channel row (checked after a short wait for rows to appear). */
+    public boolean hasNoChannels() {
+        return !hasChannels();
     }
 
     public boolean isSelectedListDisplayed() {
