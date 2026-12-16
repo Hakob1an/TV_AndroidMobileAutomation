@@ -1,0 +1,15 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!-- English UI, signed out on Welcome. Live cases send real messages, require on-device
+     code entry and delete the newly registered DEV account. Set -Dregistration.live=true,
+     REGISTRATION_PASSWORD (six digits), and REGISTRATION_PHONE or REGISTRATION_EMAIL.
+     Use a dedicated empty destination. The lifecycle registers and deletes twice.
+     Follow console prompts for manual negative checks, pausing after digit three.
+     REG-014 requires -Dregistration.codeTtlSeconds set to the DEV code lifetime.
+     REG-015 requires -Dregistration.resendInvalidatesPrevious=true if that rule applies. -->
+<suite name="Registration" parallel="none">
+    <test name="DEV sign up">
+        <classes>
+            <class name="am.teamtv.tests.registration.RegistrationTest"/>
+        </classes>
+    </test>
+</suite>

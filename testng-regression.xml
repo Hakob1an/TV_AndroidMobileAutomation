@@ -1,0 +1,235 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!-- Run on one English DEV device, signed out on Welcome, with -Denv=dev (default).
+     Uses real DEV purchases and renewals, changes the profile password and deletes
+     testUsers.deleteAccount when configured. See testng-login.xml and
+     testng-registration.xml for separate recovery and registration opt-ins.
+     Keep purchases and expiry in this JVM. The expiry tests use the last purchase.
+     The API dump utility VodApiProbe is diagnostic and is intentionally omitted. -->
+<suite name="TeamTV DEV full regression" parallel="none" preserve-order="true" configfailurepolicy="continue">
+    <parameter name="regressionEnvironment" value="dev"/>
+
+    <!-- 01. Environment -->
+    <test name="01.1 AppLaunchTest">
+        <classes>
+            <class name="am.teamtv.tests.connection_checks.AppLaunchTest"/>
+        </classes>
+    </test>
+    <test name="01.2 ApiConnectionTest">
+        <classes>
+            <class name="am.teamtv.tests.connection_checks.ApiConnectionTest"/>
+        </classes>
+    </test>
+    <test name="01.3 DBConnectionTest">
+        <classes>
+            <class name="am.teamtv.tests.connection_checks.DBConnectionTest"/>
+        </classes>
+    </test>
+    <test name="01.4 DevRecoveryCodesTest">
+        <classes>
+            <class name="am.teamtv.tests.auth.DevRecoveryCodesTest"/>
+        </classes>
+    </test>
+
+    <!-- 02. Welcome -->
+    <test name="02. Welcome">
+        <parameter name="startOnWelcome" value="true"/>
+        <classes>
+            <class name="am.teamtv.tests.auth.WelcomePageTest"/>
+        </classes>
+    </test>
+
+    <!-- 03. Guest -->
+    <test name="03.1 GuestChannelsTest">
+        <classes>
+            <class name="am.teamtv.tests.auth.GuestChannelsTest"/>
+        </classes>
+    </test>
+    <test name="03.2 GuestShopTest">
+        <classes>
+            <class name="am.teamtv.tests.auth.GuestShopTest"/>
+        </classes>
+    </test>
+    <test name="03.3 GuestProfileTest">
+        <classes>
+            <class name="am.teamtv.tests.auth.GuestProfileTest"/>
+        </classes>
+    </test>
+    <test name="03.4 GuestAuthenticationTest">
+        <classes>
+            <class name="am.teamtv.tests.auth.GuestAuthenticationTest"/>
+        </classes>
+    </test>
+
+    <!-- 04. Login -->
+    <test name="04. Login">
+        <parameter name="startOnWelcome" value="true"/>
+        <classes>
+            <class name="am.teamtv.tests.auth.LoginTest"/>
+        </classes>
+    </test>
+
+    <!-- 05. Channels -->
+    <test name="05.1 ChannelSearchTest">
+        <classes>
+            <class name="am.teamtv.tests.channels.ChannelSearchTest"/>
+        </classes>
+    </test>
+    <test name="05.2 ChannelFavoritesTest">
+        <classes>
+            <class name="am.teamtv.tests.channels.ChannelFavoritesTest"/>
+        </classes>
+    </test>
+    <test name="05.3 ChannelPlayerTest">
+        <classes>
+            <class name="am.teamtv.tests.channels.ChannelPlayerTest"/>
+        </classes>
+    </test>
+    <test name="05.4 ChannelEpgTest">
+        <classes>
+            <class name="am.teamtv.tests.channels.ChannelEpgTest"/>
+        </classes>
+    </test>
+    <test name="05.5 ChannelRestrictionTest">
+        <classes>
+            <class name="am.teamtv.tests.channels.ChannelRestrictionTest"/>
+        </classes>
+    </test>
+
+    <!-- 06. VOD -->
+    <test name="06.1 VodTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodTest"/>
+        </classes>
+    </test>
+    <test name="06.2 VodBrowseTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodBrowseTest"/>
+        </classes>
+    </test>
+    <test name="06.3 VodDetailsTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodDetailsTest"/>
+        </classes>
+    </test>
+    <test name="06.4 VodNavigationTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodNavigationTest"/>
+        </classes>
+    </test>
+    <test name="06.5 VodSeriesTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodSeriesTest"/>
+        </classes>
+    </test>
+
+    <!-- 07. VOD player and progress -->
+    <test name="07.1 VodPlayerMoviesTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodPlayerMoviesTest"/>
+        </classes>
+    </test>
+    <test name="07.2 VodPlayerCartoonsTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodPlayerCartoonsTest"/>
+        </classes>
+    </test>
+    <test name="07.3 VodPlayerSeriesTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodPlayerSeriesTest"/>
+        </classes>
+    </test>
+    <test name="07.4 VodProgressTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodProgressTest"/>
+        </classes>
+    </test>
+
+    <!-- 08. Profile -->
+    <test name="08. Profile">
+        <classes>
+            <class name="am.teamtv.tests.profile.ProfileTest">
+                <methods>
+                    <exclude name="changePassword.*"/>
+                </methods>
+            </class>
+        </classes>
+    </test>
+
+    <!-- 09. Shop browse -->
+    <test name="09.1 ShopBrowsePrepaidMobileTest">
+        <classes>
+            <class name="am.teamtv.tests.shop.ShopBrowsePrepaidMobileTest"/>
+        </classes>
+    </test>
+    <test name="09.2 ShopBrowsePostpaidMobileTest">
+        <classes>
+            <class name="am.teamtv.tests.shop.ShopBrowsePostpaidMobileTest"/>
+        </classes>
+    </test>
+    <test name="09.3 ShopBrowsePostpaidFixedTest">
+        <classes>
+            <class name="am.teamtv.tests.shop.ShopBrowsePostpaidFixedTest"/>
+        </classes>
+    </test>
+
+    <!-- 10. Purchases -->
+    <test name="10.1 VodPurchaseTest">
+        <classes>
+            <class name="am.teamtv.tests.vod.VodPurchaseTest"/>
+        </classes>
+    </test>
+    <test name="10.2 ShopPurchasePrepaidMobileTest">
+        <classes>
+            <class name="am.teamtv.tests.shop.ShopPurchasePrepaidMobileTest"/>
+        </classes>
+    </test>
+    <test name="10.3 ShopPurchasePostpaidMobileTest">
+        <classes>
+            <class name="am.teamtv.tests.shop.ShopPurchasePostpaidMobileTest"/>
+        </classes>
+    </test>
+    <test name="10.4 ShopPurchasePostpaidFixedTest">
+        <classes>
+            <class name="am.teamtv.tests.shop.ShopPurchasePostpaidFixedTest"/>
+        </classes>
+    </test>
+
+    <!-- 11. Subscription expiry and renewal -->
+    <test name="11. Subscription expiry and renewal">
+        <classes>
+            <class name="am.teamtv.tests.shop.ShopExpiryTest"/>
+        </classes>
+    </test>
+
+    <!-- 12. Password management -->
+    <test name="12.1 ProfileTest">
+        <classes>
+            <class name="am.teamtv.tests.profile.ProfileTest">
+                <methods>
+                    <include name="changePassword.*"/>
+                </methods>
+            </class>
+        </classes>
+    </test>
+    <test name="12.2 ForgotPasswordTest">
+        <parameter name="startOnWelcome" value="true"/>
+        <classes>
+            <class name="am.teamtv.tests.auth.ForgotPasswordTest"/>
+        </classes>
+    </test>
+
+    <!-- 13. Registration -->
+    <test name="13. Registration">
+        <parameter name="startOnWelcome" value="true"/>
+        <classes>
+            <class name="am.teamtv.tests.registration.RegistrationTest"/>
+        </classes>
+    </test>
+
+    <!-- 14. Account deletion -->
+    <test name="14. Account deletion">
+        <classes>
+            <class name="am.teamtv.tests.profile.DeleteAccountTest"/>
+        </classes>
+    </test>
+</suite>

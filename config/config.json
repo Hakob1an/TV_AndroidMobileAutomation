@@ -1,8 +1,9 @@
-
 {
   "api": {
     "baseUrl": "https://ttv-dev.teamcloud.am",
-    "timeoutSeconds": 30
+    "timeoutSeconds": 30,
+    "liveBaseUrl": "https://ttv2.teamcloud.am",
+    "preliveBaseUrl": "https://ttv-prelive.teamcloud.am"
   },
   "databases": {
     "subscription_management": {
@@ -22,9 +23,11 @@
     "serverUrl": "http://127.0.0.1:4723",
     "platformName": "Android",
     "automationName": "UiAutomator2",
-    "deviceName": "emulator-5554",
+    "deviceName": "device",
+    "udid": "5tzh4hj785v8d6z9",
     "appPackage": "tv.mediastage.beetv",
-    "appActivity": "YOUR_APP_ACTIVITY",
+    "noReset": true,
+    "dontStopAppOnReset": true,
     "newCommandTimeout": 120
   }
 }

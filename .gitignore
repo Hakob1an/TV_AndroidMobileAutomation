@@ -59,3 +59,9 @@ build/
 # Temporary files
 *.tmp
 *.bak
+
+#Console logging settings#
+/out/
+
+BUGS.md
+TeamTV.apk

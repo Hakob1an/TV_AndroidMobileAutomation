@@ -1,0 +1,19 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!-- Login and password recovery, starting signed out on Welcome (DEV by default).
+     LOG-013 uses testUsers.shop2 (or -Daccount.deviceLimit=key) and skips unless that account is at its device limit;
+     it closes the device-limit sheet without disconnecting anything. Until BUG-AUTH-01 is fixed it fails.
+     FP-003 through FP-009 require -Drecovery.live=true and dedicated testUsers.recoveryPhone
+     and/or testUsers.recoveryEmail in config/secrets.json. Missing accounts skip individually.
+     Use the same environment in the app and API. Never use production or shared accounts.
+     Real messages are sent. Follow console instructions for manual entry, or on DEV only set
+     -Denv=dev -Drecovery.autoCode=true for read-only lookup on authenticated test fixtures.
+     FP-004/005 and FP-008/009 replace the fixture passwords and save them in secrets.json.
+     Exclude changes-password to leave passwords intact, or sends-code for no delivery. -->
+<suite name="Login" parallel="none">
+    <test name="Login">
+        <classes>
+            <class name="am.teamtv.tests.auth.LoginTest"/>
+            <class name="am.teamtv.tests.auth.ForgotPasswordTest"/>
+        </classes>
+    </test>
+</suite>
